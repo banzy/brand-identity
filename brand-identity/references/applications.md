@@ -3,7 +3,11 @@
 Built-in values for `applications`: stationery, envelopes, documents, email, social, app, signage,
 vehicles, merch, packaging.
 
-| Business | Usually matters | Often irrelevant |
+**Default: all of them, vehicles included.** A software studio still has a car, a van or a stand one day, and an
+omitted page is a gap the client notices later. The table only says where to put the emphasis and what to mention
+in the report; it never removes a page. Remove an application only when the client says so.
+
+| Business | Matters most | Mention as lower priority |
 |---|---|---|
 | Software, SaaS | documents, email, social, app, merch | vehicles, packaging |
 | Shop, bakery, food | packaging, signage, social, merch, stationery | app |

@@ -235,17 +235,20 @@ def p_variants():
     cells += [(T['app_icon'], 'icon', 'app-icon'), (T['favicon'], 'icon', 'favicon')]
     cells = cells[:8]
     notes = content.get('variant_notes', [])
-    h = 56 if len(cells) > 4 else 84   # one row of tiles: let them stand taller, with a line on when to use each
+    cols = 5 if len(cells) == 5 else 4   # five shapes (symbol, lockup, wordmark, app icon, favicon) still stand in one row
+    pitch = 265.2 / cols
+    w = pitch - 4.3
+    h = 84 if len(cells) <= 4 else (72 if cols == 5 else 56)   # one row of tiles: let them stand taller, with a line on when to use each
     body = ''
     for i, (label, kind, key) in enumerate(cells):
-        x, y = 18 + (i % 4) * 66.3, 48 + (i // 4) * 70
+        x, y = 18 + (i % cols) * pitch, 48 + (i // cols) * 70
         if kind == 'icon':
-            body += box(x, y, 62, h, img(f'logo/icons/{key}.svg', f'width:34mm;height:34mm;outline:.25mm solid {LINE};border-radius:20%'), f'background:{TINT};border-radius:2mm;display:flex;align-items:center;justify-content:center')
+            body += box(x, y, w, h, img(f'logo/icons/{key}.svg', f'width:{min(34, w * .55):.1f}mm;height:{min(34, w * .55):.1f}mm;outline:.25mm solid {LINE};border-radius:20%'), f'background:{TINT};border-radius:2mm;display:flex;align-items:center;justify-content:center')
         else:
-            body += tile(x, y, 62, h, TINT, key)
-        body += cap(x, y + h + 2, label, 62)
+            body += tile(x, y, w, h, TINT, key)
+        body += cap(x, y + h + 2, label, w)
         if i < len(notes):
-            body += txt(x, y + h + 8, 62, notes[i], 7.5, GREY)
+            body += txt(x, y + h + 8, w, notes[i], 7.5, GREY)
     page('variants', body)
 
 
@@ -566,7 +569,8 @@ def p_livery():
     body = vsvg(18, 42, 198, (620, 245), van_art('lv', 'light', marks=True))
     own = content.get('vehicle_rules', [])
     rules = own + [r for r in T['veh_rules'] if r not in own][:max(0, 4 - len(own))]
-    body += box(222, 46, 57, 74, '<b style="font:700 10pt ' + HF + f'">{T["veh_rules_h"]}</b><ul style="font:8.5pt/1.5 {BF};color:{GREY};margin:2mm 0 0;padding-left:4mm">'
+    rsize = 8.5 if sum(len(r) for r in rules) <= 330 else 7.5   # a wide face (a mono, say) or long rules would run out of the box
+    body += box(222, 46, 57, 78, '<b style="font:700 10pt ' + HF + f'">{T["veh_rules_h"]}</b><ul style="font:{rsize}pt/1.5 {BF};color:{GREY};margin:2mm 0 0;padding-left:4mm">'
                 + ''.join(f'<li>{r}</li>' for r in rules) + '</ul>', f'background:{TINT};border-radius:2mm;padding:4mm 4.5mm;overflow:hidden')
     w = (261 - 4 * 5) / 5
     for i, (t, d) in enumerate(zip(T['legend_t'], T['legend'])):
@@ -574,8 +578,8 @@ def p_livery():
         body += box(x, 144, 5.2, 5.2, f'<span style="display:block;width:100%;height:100%;line-height:5.2mm;text-align:center;font:700 7pt {HF};color:{text_on(ACCENT, DARK)}">{i + 1}</span>', f'background:{ACCENT};border-radius:50%')
         body += txt(x + 7, 143.5, w - 7, f'<b>{t}</b>', 9.5, weight=700, font=HF) + txt(x, 152, w, d, 8, GREY)
     dist = [(10, 31), (20, 62), (40, 125)]
-    body += box(18, 172, 261, 11, ''.join(box(8 + i * 86, 3, 80, 6, f'<b style="font:700 11pt {HF}">{m} m</b><span style="font:8.5pt {BF};color:{GREY}"> &nbsp;{T["read_h"].format(mm=mm)}</span>') for i, (m, mm) in enumerate(dist)), f'background:{TINT};border-radius:2mm')
-    body += txt(18, 166.5, 200, f'<b>{T["read_t"]}</b>', 9.5, weight=700, font=HF)
+    body += box(18, 177, 261, 11, ''.join(box(8 + i * 86, 3, 80, 6, f'<b style="font:700 11pt {HF}">{m} m</b><span style="font:8.5pt {BF};color:{GREY}"> &nbsp;{T["read_h"].format(mm=mm)}</span>') for i, (m, mm) in enumerate(dist)), f'background:{TINT};border-radius:2mm')
+    body += txt(18, 171.5, 200, f'<b>{T["read_t"]}</b>', 9.5, weight=700, font=HF)
     page('livery', body)
 
 

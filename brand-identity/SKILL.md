@@ -41,7 +41,7 @@ differ from the logo file's, report it; do not silently pick one.
 ### 2. Interview, briefly
 Ask only what you cannot find, in one round: what the business does and for whom; three words for its
 character; colours or fonts that must stay; **language of the guide**; which applications matter
-(suggest a set from the sector, see `references/applications.md`); photos they own; web address and tagline; and, for the website, the services, opening hours and contact details (read them from their current site first).
+(**the full set is the default: stationery, envelopes, documents, email, social, signage, vehicles, merchandise, plus the app icon and the website; never trim it by sector or leave an application out of the question**. Offer every one, pre-selected, and remove only what the client explicitly drops; `references/applications.md` says where each matters more); photos they own; web address and tagline; and, for the website, the services, opening hours and contact details (read them from their current site first).
 Mockups are flat vector by default; photo-style mockups only if asked.
 
 ### 2b. Strategy and voice, when they are wanted

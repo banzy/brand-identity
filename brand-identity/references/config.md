@@ -33,7 +33,7 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
 
   "graphic": {"file": "graphic.svg", "file_on_dark": "graphic-dark.svg", "rule": "How to use it."},
   "photos": [],                    // licensed files only; the first two also back reversed-logo examples
-  "applications": ["stationery","envelopes","documents","email","social","signage","vehicles","merch"],
+  "applications": ["stationery","envelopes","documents","email","social","signage","vehicles","merch"],   // the default and the full set: keep it whole unless the client drops something
   "vehicles": ["car", "truck"],     // optional: bodies shown after the vans (car, truck); the vans and the livery page are always drawn
   "contact": {"phone": "", "email": "", "address": "", "legal": ""},   // optional: the client's real details replace the placeholders in mockups; never invent them
   "website": {                      // built by default (build_site.py, two guide pages); {} gives placeholders, false skips it; see website.md
