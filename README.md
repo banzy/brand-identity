@@ -10,10 +10,12 @@ your logo is made of, so applications look related even where the logo is small 
 redraws or retypes the logo: it groups, places and recolours the original vectors. Anything that would
 change the mark (a new lockup, a simplified favicon, altered colours) is a proposal you approve first.
 
+**Always included:** a **one-page static website** (plain HTML and CSS, no scripts) built from the brand in the
+same run and checked at phone, tablet and desktop widths. It reads services and contact details from the client's
+current site where there is one, and never invents them.
+
 **Optional, only when you ask or supply the input:** purpose and positioning, voice and tone, a computed
-colour-contrast page, a design-tokens file (`<brand>.tokens.json`, W3C format) for developers, and a
-**one-page static website** (plain HTML and CSS, no scripts) built from the brand and checked at phone, tablet
-and desktop widths.
+colour-contrast page and a design-tokens file (`<brand>.tokens.json`, W3C format) for developers.
 
 ## Install
 

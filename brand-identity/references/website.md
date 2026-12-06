@@ -2,7 +2,7 @@
 
 A first page that proves the identity works on a screen. Plain HTML and CSS, no scripts, no build step, no
 framework: the client can open `index.html`, host the folder anywhere and change the words in a text editor.
-`scripts/build_site.py` writes it from `brand.json`; this file says what to decide before running it and
+`scripts/build_site.py` writes it from `brand.json` in every run (an explicit `"website": false` skips it); this file says what to decide before running it and
 what to check afterwards. It is a **proposal**: the guide shows it, and the client approves it before anyone
 builds more pages.
 

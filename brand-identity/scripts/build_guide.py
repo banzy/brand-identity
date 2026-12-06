@@ -29,7 +29,8 @@ DARK, PRIMARY = norm(C['dark']), norm(C['primary'])
 ACCENT, TINT = norm(C.get('accent', PRIMARY)), norm(C.get('tint', '#f3f3f1'))
 GREY, LINE = '#5f6270', '#dddee3'
 APPS = cfg.get('applications', ['stationery', 'envelopes', 'documents', 'email', 'social', 'signage', 'vehicles', 'merch'])
-if 'website' in cfg and 'website' not in APPS:
+HAS_SITE = cfg.get('website') is not False   # the site is part of every identity unless "website": false
+if HAS_SITE and 'website' not in APPS:
     APPS = APPS + ['website']   # the one-page site built by build_site.py
 NAME = html.escape(cfg['name'])
 TAG = html.escape(cfg.get('tagline', ''))
@@ -758,14 +759,14 @@ logo/icons/ app icons, favicon
 templates/  email-signature.html"""
     if 'digital' in cfg:
         tree += f"\n{cfg['slug']}.tokens.json  design tokens"
-    if 'website' in cfg:
+    if HAS_SITE:
         tree += "\nwebsite/     static first page"
-    body = box(18, 48, 135, 62 if 'website' in cfg else 55, f'<pre style="font:10pt/1.9 monospace;margin:0">{tree}</pre>', f'background:{TINT};padding:6mm;border-radius:2mm')
+    body = box(18, 48, 135, 62 if HAS_SITE else 55, f'<pre style="font:10pt/1.9 monospace;margin:0">{tree}</pre>', f'background:{TINT};padding:6mm;border-radius:2mm')
     body += txt(165, 48, 114, f"{cfg['slug']}-<b>layout</b>-<b>colour</b><br><br>layout: {', '.join(man['layouts'])}<br>colour: {', '.join(man['variants'])}", 10, GREY)
     pts = content.get('open_points', [])
     if any(k in cfg and not cfg[k].get('approved') for k in ('strategy', 'voice')):
         pts = pts + [T['proposal_open']]
-    if 'website' in cfg:
+    if HAS_SITE:
         pts = pts + [T['website_open']]
     pts = pts + [T['cmyk_note']]
     gov = ' · '.join(x for x in (f'{T["version"]} {cfg.get("version", "0.1")}', f'{T["updated"]} {cfg["updated"]}' if cfg.get('updated') else '', f'{T["owner"]} {cfg["owner"]}' if cfg.get('owner') else '') if x)

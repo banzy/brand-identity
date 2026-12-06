@@ -36,7 +36,7 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
   "applications": ["stationery","envelopes","documents","email","social","signage","vehicles","merch"],
   "vehicles": ["car", "truck"],     // optional: bodies shown after the vans (car, truck); the vans and the livery page are always drawn
   "contact": {"phone": "", "email": "", "address": "", "legal": ""},   // optional: the client's real details replace the placeholders in mockups; never invent them
-  "website": {                      // its presence adds a one-page static site (build_site.py) and two guide pages; see website.md
+  "website": {                      // built by default (build_site.py, two guide pages); {} gives placeholders, false skips it; see website.md
     "headline": "", "lead": "", "eyebrow": "", "title": "", "description": "",   // defaults: tagline, voice.elevator or strategy.what, name + tagline
     "cta": {"label": "Call us", "href": "tel:+10000000000"}, "cta2": {"label": "", "href": ""},   // default: call, else email
     "services": [{"title": "", "text": ""}],        // 3 to 6, supplied by the client; placeholders if absent

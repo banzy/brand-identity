@@ -10,7 +10,10 @@ from common import load_config, rel, norm, die, contrast, text_on
 cfg = load_config(sys.argv[1] if len(sys.argv) > 1 else die(__doc__))
 OUT, SLUG = cfg['_out'], cfg['slug']
 man = json.loads((OUT / 'logo/manifest.json').read_text())
-W = cfg.get('website', {})
+if cfg.get('website') is False:                  # the page is part of every identity; only an explicit "website": false skips it
+    print('website: switched off in brand.json')
+    sys.exit(0)
+W = cfg.get('website') or {}
 SITE = OUT / 'website'
 if SITE.exists():
     shutil.rmtree(SITE)
@@ -203,6 +206,7 @@ nav a{{color:var(--ink);text-decoration:none;font-weight:500;padding:.5rem 0;dis
 .btn{{display:inline-block;background:var(--primary);color:var(--on-primary);font:600 1rem/1 var(--bf);padding:1rem 1.5rem;border-radius:.4rem;text-decoration:none;border:2px solid var(--primary)}}
 .btn:hover{{filter:brightness(1.12)}} .btn-sm{{padding:.7rem 1.1rem;font-size:.95rem}}
 .btn-ghost{{background:transparent;color:var(--on-dark);border-color:currentColor}}
+.bar>.btn{{margin-left:auto}} @media (max-width:39.99rem){{.bar>.btn{{display:none}}}}   /* the hero already holds the action; a phone header keeps logo and links on one line */
 .btn-light{{background:var(--on-primary);color:var(--primary);border-color:var(--on-primary)}}
 .hero{{background:var(--dark);color:var(--on-dark);overflow:hidden}}
 {photo_css}

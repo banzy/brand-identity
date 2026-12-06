@@ -36,7 +36,7 @@ subprocess.run(base + ['--no-pdf-header-footer', f'--print-to-pdf={pdf}', (OUT /
 if not pdf.exists():
     die('PDF was not produced')
 
-for old in CHECK.glob('*.png'):
+for old in [*CHECK.glob('page-*.png'), *CHECK.glob('sheet-*.png')]:   # keep the site-*.png that build_site.py wrote
     old.unlink()
 def srgb(path):
     """PDFKit renders in the display's colour space; convert so the sheets show the real colours."""
