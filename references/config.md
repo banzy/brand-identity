@@ -33,6 +33,18 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
   "graphic": {"file": "graphic.svg", "file_on_dark": "graphic-dark.svg", "rule": "How to use it."},
   "photos": [],                    // licensed files only; the first two also back reversed-logo examples
   "applications": ["stationery","envelopes","documents","email","social","signage","vehicles","merch"],
+  "vehicles": ["car", "truck"],     // optional: bodies shown after the vans (car, truck); the vans and the livery page are always drawn
+  "updated": "YYYY-MM-DD", "owner": "",   // shown with the version on the handover page
+
+  // optional pages, each shown as a proposal until "approved": true (see references/brand-strategy.md, verbal-identity.md)
+  "strategy": {"purpose": "", "how": "", "what": "", "audience": "", "positioning": "", "onliness": "",
+               "values": ["", ""], "personality": "", "archetype": "", "approved": false},
+  "voice": {"summary": "",
+            "dimensions": {"formal_casual": 3, "serious_funny": 2, "respectful_irreverent": 2, "matter_of_fact_enthusiastic": 3},  // 1 to 5
+            "we_are": ["", ""], "we_are_not": ["", ""],        // pairs, same order
+            "examples": [{"label": "Error", "on": "", "off": ""}],   // up to 3
+            "elevator": "", "boilerplate": "", "approved": false},
+  "digital": {"roles": [{"role": "on-surface text", "hex": "#"}]},   // its presence adds the contrast page and <slug>.tokens.json
   "custom_pages": [{"key": "menu", "title": "Menu", "lead": "", "file": "menu.html"}],
 
   "strings": "strings.es.json",    // required for any non-English guide: translate every key of assets/strings.en.json

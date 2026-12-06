@@ -44,10 +44,21 @@ character; colours or fonts that must stay; **language of the guide**; which app
 (suggest a set from the sector, see `references/applications.md`); photos they own; web address and tagline.
 Mockups are flat vector by default; photo-style mockups only if asked.
 
+### 2b. Strategy and voice, when they are wanted
+Only when the user gave a purpose, or asks for strategy, positioning or tone of voice. Do not invent one
+for a brand that has not given you anything to start from. From their purpose and the character words,
+use `references/brand-strategy.md` (why, how, what; positioning; onliness; values; personality) and
+`references/verbal-identity.md` (voice, tone range, we are / we are not, elevator, boilerplate). Put them in
+the `strategy` and `voice` keys of `brand.json`: they become two pages and are shown as **proposals until the
+user approves them** (then set `"approved": true`). No invented history, awards, customers or numbers.
+
 ### 3. Define the system
 Write `brand.json` (full format in `references/config.md`) and design the graphic element as one or two
 SVG files built from the logo's own geometry. State the system in a few lines and get a yes before
 producing pages when the choices are big (new palette, new lockup, new type).
+For products with a screen, add `digital` (colour roles): the guide then gets a colour-contrast page measured
+from the palette, and a design-tokens file is written (`references/digital-system.md`). For photography,
+illustration, icons and motion rules see `references/imagery.md`.
 
 ### 4. Produce
     python3 <skill>/scripts/logo_package.py brand.json
@@ -60,12 +71,13 @@ your own page and add it through `custom_pages`.
 ### 5. Review like an art director
 Fix every layout issue the checker reports, then **look at every contact sheet**. The templates are a
 starting layout that has not met this logo before: very wide, very tall or very fine marks will need
-changes. Run through `references/review.md`. Edit `brand.json`, add custom pages, or copy
+changes. Run through `references/review.md`, including strategy and voice when those pages exist. Edit `brand.json`, add custom pages, or copy
 `build_guide.py` into the project and adapt it there, then rebuild. Do not edit the skill's copy to suit
 one brand.
 
 ### 6. Hand over
-Give the PDF and the folder. Report briefly: what was derived from the logo, what is your proposal and
+Give the PDF and the folder. The handover page carries version, date and owner (`version`, `updated`,
+`owner`): ask who owns later changes. Report briefly: what was derived from the logo, what is your proposal and
 needs approval, what is an estimate, and what was not tested (print proof, email clients, trademark search).
 
 ## Requirements

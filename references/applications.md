@@ -19,5 +19,13 @@ Social square 1080×1080, story 1080×1920 · App icon master 1024 px, no transp
 Favicon 16/32/48 · Signage capitals about 25 mm per 8 m of reading distance ·
 Roll-up 850×2000 mm · Poster A2/A1/A0.
 
+Vehicles are three pages: the van side and rear, light and dark (`vehicles`); how the livery is built, with
+keep-clear zones and numbered call-outs (`livery`); and a car, a lorry and the small items that go with them
+(`fleet`: magnetic door sign, rear window film, vehicle pass, fleet number). The drawings are in
+`scripts/vehicles.py`: flat generic outlines with named zones, so one drawing serves every brand. Rules the
+pages teach: one panel for the logo, off seams, handles and arches; graphic element low and never behind the
+logo; web address in the heading face, letters about 3 mm tall per metre of reading distance (62 mm at 20 m).
+Do not hand-draw a different vehicle per brand; change the brand's `vehicle_rules` and colours instead.
+
 Sector rules to mention where relevant: invoices and food labels have legal fields that vary by country;
 signs and vehicle liveries may need permits; production needs the supplier's template.

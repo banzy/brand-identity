@@ -2,7 +2,8 @@
 
 A Claude Code skill that works as a senior graphic designer: from a logo (SVG best) it builds a brand
 identity, as a guidelines PDF (A4 landscape, 13 core pages plus applications) and a logo file package
-(SVG, PDF, PNG, app icons, favicon, email signature).
+(SVG, PDF, PNG, app icons, favicon, email signature). Optional: purpose and positioning, voice and tone,
+a colour-contrast page and a design-tokens file.
 
 ## Install
 
@@ -23,8 +24,9 @@ Update later with `git -C ~/.claude/skills/brand-identity pull`. Then, in a new 
 ## Layout
 
     SKILL.md      the designer's workflow and rules
-    references/   design principles, applications and sizes, review checklist, brand.json format
-    scripts/      logo inspection, path splitting, logo package, guide builder, PDF check
+    references/   design principles, applications and sizes, review checklist, brand.json format,
+                  strategy, voice, digital (contrast, tokens) and imagery guides
+    scripts/      logo inspection, path splitting, logo package, guide builder, vehicle drawings, design tokens, PDF check
     assets/       the guide's fixed English text (translated per brand)
 
 ## Limits

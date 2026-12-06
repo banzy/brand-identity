@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build the brand guidelines (A4 landscape) from brand.json and the logo package.
 Usage: build_guide.py brand.json      -> deliverables/guide.html (then run render_check.py)"""
-import html, json, pathlib, re, shutil, sys
+import html, itertools, json, pathlib, re, shutil, sys
+import vehicles as V
+import digital
 from common import load_config, rel, norm, rgb, cmyk, contrast, text_on, die
 
 cfg = load_config(sys.argv[1] if len(sys.argv) > 1 else die(__doc__))
@@ -410,29 +412,170 @@ def a_signage():
     page('signage', body)
 
 
-def van(x, y, w, body_colour, variant, dark):
-    a = man['layouts'][best(2.4)]['aspect']
-    lw, lh = (260, 260 / a) if 260 / a <= 100 else (100 * a, 100)
-    deco = f'<image href="{GRAPHIC_DARK if dark else GRAPHIC}" x="30" y="114" width="130" height="38"/>' if GRAPHIC else ''
-    wheels = ''.join(f'<circle cx="{c}" cy="200" r="41" fill="#fff"/><circle cx="{c}" cy="200" r="35" fill="#23252d"/><circle cx="{c}" cy="200" r="17" fill="#c9ccd4"/>' for c in (128, 472))
-    art = ('<ellipse cx="300" cy="236" rx="285" ry="7" fill="#000" opacity=".12"/>'
-           f'<path d="M20 38Q20 18 42 18H400Q428 18 446 40L500 105L560 120Q582 126 582 150V192Q582 200 574 200H28Q20 200 20 192Z" fill="{body_colour}" stroke="#b9bdca" stroke-width="2"/>'
-           '<path d="M408 40Q428 40 440 54L486 108H408Z" fill="#33405f"/><path d="M395 30V196" stroke="#8d93a8" opacity=".6"/>'
-           f'{deco}<image href="{src(best(2.4), variant)}" x="{205 - lw / 2}" y="{80 - lh / 2}" width="{lw}" height="{lh}"/>'
-           f'<text x="290" y="180" text-anchor="middle" font-family="{FAM["heading"]}" font-weight="700" font-size="20" fill="{text_on(body_colour, DARK)}">{WEB}</text>{wheels}')
-    return f'<svg class="abs" style="left:{x}mm;top:{y}mm;width:{w}mm;height:{w * 250 / 600}mm" viewBox="0 0 600 250">{art}</svg>'
+# ---- vehicles: three pages (the vans, how the livery is built, other vehicles and small items) ------------------
+def vsvg(x, y, w, vb, inner):
+    return f'<svg class="abs" style="left:{x}mm;top:{y}mm;width:{w}mm;height:{w * vb[1] / vb[0]:.2f}mm" viewBox="0 0 {vb[0]} {vb[1]}">{inner}</svg>'
+
+
+def fit(layout, zone, scale=1.0, valign='c'):
+    """A logo's rectangle inside zone (x, y, w, h), as large as the zone allows, in the logo's own shape."""
+    a = man['layouts'][layout]['aspect']
+    zx, zy, zw, zh = zone
+    w = min(zw, zh * a) * scale
+    h = w / a
+    return zx + (zw - w) / 2, zy + (zh - h) / 2 if valign == 'c' else zy, w, h
+
+
+def limg(layout, variant, r):
+    x, y, w, h = r
+    return f'<image href="{src(layout, variant)}" x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}"/>'
+
+
+def vtext(x, y, text, size, fill, anchor='middle', weight=700):
+    return (f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{FAM["heading"]}" font-weight="{weight}" '
+            f'font-size="{size:.1f}" fill="{fill}">{text}</text>')
+
+
+def web_size(width, cap=26):
+    return min(cap, width / (.56 * max(len(cfg.get('web', 'example.com')), 1)))
+
+
+# the three liveries: light, dark, and the brand colour (white logo, unless the colour is too pale for it)
+WRAP_OK = contrast(PRIMARY, '#ffffff') >= 3
+LIVERY = {'light': ('#ffffff', 'colour', DARK, PRIMARY), 'dark': (DARK, 'reversed', '#ffffff', PRIMARY),
+          'colour': ((PRIMARY, 'white', '#ffffff', DARK) if WRAP_OK else (DARK, 'reversed', '#ffffff', PRIMARY))}
+
+
+def sill_art(zone, body, band, rect, dark):
+    """The graphic element low on the body, or a colour band when the brand has none or it would vanish."""
+    if GRAPHIC and norm(body) != PRIMARY:
+        x, y, w, h = zone
+        return f'<image href="{GRAPHIC_DARK if dark else GRAPHIC}" x="{x}" y="{y}" width="{w}" height="{h}" preserveAspectRatio="xMinYMax meet"/>'
+    bx, by, bw, bh = rect
+    return f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" fill="{band}"/>'
+
+
+def van_art(uid, style, marks=False):
+    body, variant, ink, band = LIVERY[style]
+    dark = style != 'light'
+    z = V.van_side(uid, body)[1]
+    L = best(1.5)
+    r = fit(L, (z['rear_panel'][0] + 8, 44, z['rear_panel'][2] - 16, 70), .96)
+    live = sill_art((208, 106, 134, 78), body, band, (15, 158, 582, 9), dark)
+    live += limg(L, variant, r)
+    sx, sy, sw, sh = z['sliding']
+    live += vtext(sx + sw / 2, 76, WEB, web_size(sw - 18), ink)
+    art = V.van_side(uid, body, live)[0]
+    if marks:
+        art += van_marks(uid, z, r, L)
+    return art
+
+
+def van_marks(uid, z, r, L):
+    """Keep-clear hatching and numbered call-outs over the van, for the livery page."""
+    hid = f'{uid}h'
+    s = (f'<defs><pattern id="{hid}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+         f'<line x1="0" y1="0" x2="0" y2="6" stroke="{ACCENT}" stroke-width="1.5" opacity=".6"/></pattern></defs>')
+    h = f'fill="url(#{hid})" stroke="{ACCENT}" stroke-width=".8" stroke-opacity=".7"'
+    for x in z['seams']:
+        s += f'<rect x="{x - 5}" y="22" width="10" height="166" {h}/>'
+    hx, hy, hw, hh = z['handle']
+    s += f'<rect x="{hx - 7}" y="{hy - 8}" width="{hw + 14}" height="{hh + 16}" rx="5" {h}/>'
+    gx, gy, gw, gh = z['glass']
+    s += f'<rect x="{gx - 3}" y="{gy - 3}" width="{gw + 6}" height="{gh + 6}" {h}/>'
+    mx, my, mw, mh = z['mirror']
+    s += f'<rect x="{mx}" y="{my}" width="{mw}" height="{mh}" {h}/>'
+    for cx, cy, rad in z['arches']:
+        s += f'<path d="M{cx - rad - 6} {cy}A{rad + 6} {rad + 6} 0 0 1 {cx + rad + 6} {cy}Z" {h}/>'
+    # clear space round the logo, in the brand's own unit
+    bx, by, bw, bh = man['layouts'][L]['box']
+    u = (cfg.get('unit') or man['layouts']['primary']['box'][3] / 8) * r[2] / bw
+    m = cfg.get('clear_space_units', 2) * u
+    s += (f'<rect x="{r[0] - m:.1f}" y="{r[1] - m:.1f}" width="{r[2] + 2 * m:.1f}" height="{r[3] + 2 * m:.1f}" fill="none" '
+          f'stroke="{ACCENT}" stroke-width="1.4" stroke-dasharray="5 3"/>')
+    for n, (cx, cy) in enumerate(((r[0] - m + 2, r[1] - m - 12), (z['sliding'][0] + 10, 34), (190, 176), (z['glass'][0] + z['glass'][2] - 14, 20), (606, 156)), 1):
+        s += (f'<circle cx="{cx:.0f}" cy="{cy:.0f}" r="9" fill="{ACCENT}" stroke="#fff" stroke-width="1.5"/>'
+              f'<text x="{cx:.0f}" y="{cy + 4:.0f}" text-anchor="middle" font-family="{FAM["heading"]}" font-weight="700" font-size="12" fill="{text_on(ACCENT, DARK)}">{n}</text>')
+    return s
+
+
+def rear_art(uid, style):
+    body, variant, ink, band = LIVERY[style]
+    z = V.van_rear(uid, body)[1]
+    L = best(2.6)
+    ux, uy, uw, uh = z['under_glass']
+    r = fit(L, (ux + 8, uy + 2, uw - 16, uh - 4), .95)
+    live = limg(L, variant, r) + vtext(115, 164, WEB, web_size(120, 12), ink)
+    return V.van_rear(uid, body, live)[0]
 
 
 def a_vehicles():
-    car = ('<ellipse cx="180" cy="138" rx="170" ry="5" fill="#000" opacity=".12"/>'
-           '<path d="M12 112V88Q14 72 40 68L92 62Q130 22 175 20H225Q262 24 290 62L330 70Q350 76 350 96V112Q350 118 342 118H20Q12 118 12 112Z" fill="#fff" stroke="#b9bdca" stroke-width="2"/>'
-           '<path d="M108 62Q138 32 175 31H182V62ZM192 31H222Q250 34 272 62H192Z" fill="#33405f"/>'
-           f'<image href="{src(best(2.4))}" x="134" y="70" width="100" height="40"/>'
-           + ''.join(f'<circle cx="{c}" cy="118" r="26" fill="#fff"/><circle cx="{c}" cy="118" r="22" fill="#23252d"/><circle cx="{c}" cy="118" r="10" fill="#c9ccd4"/>' for c in (82, 282)))
-    body = (van(18, 48, 128, '#ffffff', 'colour', False) + cap(18, 103, T['van_light'], 100) + van(151, 48, 128, DARK, 'reversed', True) + cap(151, 103, T['van_dark'], 100)
-            + f'<svg class="abs" style="left:150mm;top:122mm;width:129mm;height:54mm" viewBox="0 0 360 150">{car}</svg>' + cap(150, 180, T['car'], 60)
-            + txt(18, 126, 118, '<br>'.join('• ' + r for r in content.get('vehicle_rules', [])), 9, GREY))
+    vb, rb = (620, 245), (230, 245)
+    body = ''
+    for i, (st, c1, c2) in enumerate((('light', 'van_light', 'rear_light'), ('dark', 'van_dark', 'rear_dark'))):
+        y = 43 + i * 76
+        body += vsvg(18, y, 176, vb, van_art(f'va{i}', st)) + cap(18, y + 71, T[c1], 100)
+        body += vsvg(204, y, 66, rb, rear_art(f'vr{i}', st)) + cap(204, y + 71, T[c2], 66)
     page('vehicles', body)
+    p_livery()
+    p_fleet()
+
+
+def p_livery():
+    body = vsvg(18, 42, 198, (620, 245), van_art('lv', 'light', marks=True))
+    own = content.get('vehicle_rules', [])
+    rules = own + [r for r in T['veh_rules'] if r not in own][:max(0, 4 - len(own))]
+    body += box(222, 46, 57, 74, '<b style="font:700 10pt ' + HF + f'">{T["veh_rules_h"]}</b><ul style="font:8.5pt/1.5 {BF};color:{GREY};margin:2mm 0 0;padding-left:4mm">'
+                + ''.join(f'<li>{r}</li>' for r in rules) + '</ul>', f'background:{TINT};border-radius:2mm;padding:4mm 4.5mm;overflow:hidden')
+    w = (261 - 4 * 5) / 5
+    for i, (t, d) in enumerate(zip(T['legend_t'], T['legend'])):
+        x = 18 + i * (w + 5)
+        body += box(x, 144, 5.2, 5.2, f'<span style="display:block;width:100%;height:100%;line-height:5.2mm;text-align:center;font:700 7pt {HF};color:{text_on(ACCENT, DARK)}">{i + 1}</span>', f'background:{ACCENT};border-radius:50%')
+        body += txt(x + 7, 143.5, w - 7, f'<b>{t}</b>', 9.5, weight=700, font=HF) + txt(x, 152, w, d, 8, GREY)
+    dist = [(10, 31), (20, 62), (40, 125)]
+    body += box(18, 172, 261, 11, ''.join(box(8 + i * 86, 3, 80, 6, f'<b style="font:700 11pt {HF}">{m} m</b><span style="font:8.5pt {BF};color:{GREY}"> &nbsp;{T["read_h"].format(mm=mm)}</span>') for i, (m, mm) in enumerate(dist)), f'background:{TINT};border-radius:2mm')
+    body += txt(18, 166.5, 200, f'<b>{T["read_t"]}</b>', 9.5, weight=700, font=HF)
+    page('livery', body)
+
+
+def p_fleet():
+    kinds = cfg.get('vehicles', ['car', 'truck'])
+    body, x = '', 18
+    slots = {'car': (118, (380, 160), 'car', T['car']), 'truck': (133, (640, 270), 'truck', T['truck'])}
+    for kind in kinds:
+        w, vbx, _, label = slots[kind]
+        if kind == 'car':
+            L = best(2.6)
+            z = V.car_side('fc', '#fff')[1]
+            r = fit(L, (202, 90, 56, 21), .95)
+            live = limg(L, 'colour', r)
+            art = V.car_side('fc', '#ffffff', live)[0]
+        else:
+            body_c, variant, ink, band = LIVERY['colour']
+            z = V.truck_side('ft', body_c)[1]
+            L = best(2.2)
+            r = fit(L, (50, 44, 350, 84), .9)
+            live = f'<rect x="14" y="146" width="448" height="18" fill="{band}"/>' + limg(L, variant, r) + vtext(232, 140, WEB, web_size(300, 24), ink)
+            art = V.truck_side('ft', body_c, live)[0]
+        body += vsvg(x, 52 + (57 - w * vbx[1] / vbx[0]) / 2 if kind == 'car' else 50, w, vbx, art) + cap(x, 110, label, w)
+        x += w + 10
+    # small items applied to vehicles
+    tiles = []
+    mg = place(5, 5, 40, 14, None, 'colour') + txt(0, 22, 50, WEB, 7, DARK, 700, HF, 'text-align:center')
+    tiles.append((paper(5, 6, 50, 32, mg, '#fff'), T['magnet'], '#e6e8ec'))
+    glass = f'<svg class="abs" style="left:4mm;top:4mm;width:52mm;height:36mm" viewBox="0 0 100 60"><path d="M8 4H92L98 56H2Z" fill="#33405f"/></svg>'
+    tiles.append((glass + place(12, 25, 36, 9, None, 'white'), T['rearwin'], '#e6e8ec'))
+    card = (place(5, 4, 22, 9, None, 'colour') + txt(5, 15, 45, f'<b>{T["pass_title"]}</b>', 7, DARK, 700, HF)
+            + txt(5, 21, 45, T['pass_no'], 6.5, GREY) + txt(5, 26, 45, T['pass_valid'], 6.5, GREY) + box(5, 31, 46, 1.2, '', f'background:{ACCENT}'))
+    tiles.append((paper(3, 5, 54, 34, card, '#fff'), T['pass'], '#e6e8ec'))
+    badge = (box(14, 6, 32, 32, '', f'background:{DARK};border-radius:50%') + place(21, 9, 18, 9, SYM, 'reversed')
+             + txt(14, 20, 32, '00', 13, text_on(DARK, DARK), 700, HF, 'text-align:center'))
+    tiles.append((badge, T['fleetno'], '#e6e8ec'))
+    for i, (art, label, bg) in enumerate(tiles):
+        tx = 18 + i * 66
+        body += box(tx, 124, 60, 44, art, f'background:{bg};border-radius:2mm;overflow:hidden') + cap(tx, 170, label, 60)
+    body += txt(18, 182, 240, T['veh_legal'], 8.5, GREY)
+    page('fleet', body)
 
 
 def a_merch():
@@ -461,21 +604,137 @@ def a_packaging():
     page('packaging', body, bg=TINT)
 
 
+# ---- strategy, voice and contrast (each opt-in through brand.json) ----------------------------------------------
+def proposal(key):
+    """A small tag under the title while the user has not approved what the page says."""
+    if (cfg.get(key) or {}).get('approved'):
+        return ''
+    return box(18, 30.5, 60, 6, T['proposal_chip'], f'font:600 7pt {BF};color:{ACCENT};border:.3mm solid {ACCENT};border-radius:3mm;padding:.9mm 3mm;white-space:nowrap;width:auto')
+
+
+def labelled(label, text, size=10.5, gap=4.5):
+    return (f'<div style="margin-bottom:{gap}mm"><div style="font:700 7.5pt {HF};letter-spacing:.06em;text-transform:uppercase;color:{ACCENT};margin-bottom:1mm">{label}</div>'
+            f'<div style="font:{size}pt/1.45 {BF};color:{DARK}">{text}</div></div>')
+
+
+def p_strategy():
+    s = cfg['strategy']
+    body = proposal('strategy')
+    cards = [(T['why'], s.get('purpose')), (T['how'], s.get('how')), (T['what'], s.get('what'))]
+    cards = [c for c in cards if c[1]]
+    h = min(40, (140 - 4 * (len(cards) - 1)) / max(len(cards), 1))
+    for i, (label, text) in enumerate(cards):
+        body += box(18, 44 + i * (h + 4), 112, h, labelled(label, text, 11.5, 0), f'background:{TINT};border-radius:2mm;padding:5mm 6mm;overflow:hidden')
+    right = ''
+    for key, label in (('positioning', T['positioning']), ('onliness', T['onliness']), ('audience', T['audience'])):
+        if s.get(key):
+            right += labelled(label, s[key], 9.5)
+    if s.get('values'):
+        chips = ''.join(f'<span style="display:inline-block;margin:0 2mm 2mm 0;padding:1mm 3mm;border:.3mm solid {LINE};border-radius:3mm;font:600 8.5pt {BF}">{v}</span>' for v in s['values'])
+        right += labelled(T['values'], chips, 9.5, 3)
+    pers = ' · '.join(x for x in (s.get('personality'), s.get('archetype')) if x)
+    if pers:
+        right += labelled(T['personality'], pers, 9.5)
+    body += box(142, 44, 137, 146, right, 'overflow:hidden')
+    page('strategy', body)
+
+
+def p_voice():
+    v = cfg['voice']
+    body = proposal('voice')
+    if v.get('summary'):
+        body += txt(18, 40, 126, v['summary'], 11.5, DARK, 600, HF)
+    dims = v.get('dimensions', {})
+    for i, (key, (left, right)) in enumerate(zip(('formal_casual', 'serious_funny', 'respectful_irreverent', 'matter_of_fact_enthusiastic'), T['dims'])):
+        if key not in dims:
+            continue
+        y = 56 + i * 10
+        pos = max(1, min(5, int(dims[key])))
+        body += txt(18, y - 1, 26, left, 8, GREY, extra='text-align:right')
+        body += box(47, y + 1.6, 58, .4, '', f'background:{LINE}')
+        body += ''.join(box(47 + k * 14.5 - .2, y + .6, .4, 2.4, '', f'background:{LINE}') for k in range(5))
+        body += box(47 + (pos - 1) * 14.5 - 2.2, y - .6, 4.4, 4.4, '', f'background:{ACCENT};border-radius:50%')
+        body += txt(109, y - 1, 30, right, 8, GREY)
+    we, no = v.get('we_are', []), v.get('we_are_not', [])
+    if we or no:
+        rows = ''.join(f'<tr><td style="padding:1.6mm 2mm 1.6mm 0;width:50%;text-align:left;font:600 9pt {BF};color:{DARK}">{a}</td><td style="padding:1.6mm 0;text-align:left;font:9pt {BF};color:{GREY}">{b}</td></tr>'
+                       for a, b in itertools.zip_longest(we, no, fillvalue=''))
+        body += box(150, 44, 129, 50, f'<table style="border-collapse:collapse;width:100%"><tr><th style="text-align:left;font:700 7.5pt {HF};letter-spacing:.06em;text-transform:uppercase;color:{ACCENT}">{T["we_are"]}</th>'
+                    f'<th style="text-align:left;font:700 7.5pt {HF};letter-spacing:.06em;text-transform:uppercase;color:{GREY}">{T["we_are_not"]}</th></tr>{rows}</table>')
+    ex = v.get('examples', [])[:3]
+    if ex:
+        body += txt(48, 100, 105, f'<b>{T["on_brand"]}</b>', 7.5, ACCENT, 700, HF, 'text-transform:uppercase;letter-spacing:.06em')
+        body += txt(160, 100, 105, f'<b>{T["off_brand"]}</b>', 7.5, GREY, 700, HF, 'text-transform:uppercase;letter-spacing:.06em')
+        for i, e in enumerate(ex):
+            y = 106 + i * 14
+            body += box(18, y, 261, .3, '', f'background:{LINE}') + txt(18, y + 2, 28, e.get('label', ''), 8.5, DARK, 700, HF)
+            body += txt(48, y + 2, 108, e.get('on', ''), 9, DARK) + txt(160, y + 2, 112, e.get('off', ''), 9, GREY)
+    msg = [(T['tagline_l'], cfg.get('tagline', '')), (T['elevator'], v.get('elevator', '')), (T['boilerplate'], v.get('boilerplate', ''))]
+    msg = [m for m in msg if m[1]]
+    if msg:
+        w = (261 - 4 * (len(msg) - 1)) / len(msg)
+        for i, (label, text) in enumerate(msg):
+            body += box(18 + i * (w + 4), 152, w, 38, labelled(label, text, 8.5, 0), f'background:{TINT};border-radius:2mm;padding:3.5mm 4.5mm;overflow:hidden')
+    page('voice', body)
+
+
+def p_contrast():
+    sw = cfg.get('palette') or [{'name': T['primary'], 'hex': PRIMARY}, {'name': 'Dark', 'hex': DARK}]
+    cols = [(s['name'], norm(s['hex'])) for s in sw][:8]
+    if all(c != '#ffffff' for _, c in cols):
+        cols.append((T['white'], '#ffffff'))
+    n = len(cols)
+    left, top = 40, 46
+    cw, ch = (261 - left) / n, min(13, 104 / n)
+    body = ''
+    for j, (name, c) in enumerate(cols):
+        body += txt(18 + left + j * cw, top - 6, cw - 1, name, 6.5, GREY, 600, extra='text-align:center')
+    for i, (name, fg) in enumerate(cols):
+        y = top + i * ch
+        body += box(18, y, 4, ch - 1, '', f'background:{fg};border:.25mm solid {LINE};border-radius:1mm') + txt(24, y + ch / 2 - 3, left - 8, name, 7, DARK, 600)
+        for j, (_, bg) in enumerate(cols):
+            x = 18 + left + j * cw
+            if i == j:
+                body += box(x, y, cw - 1, ch - 1, '', f'background:{bg};opacity:.35;border-radius:1mm')
+                continue
+            r = contrast(fg, bg)
+            mark = '✓' if r >= 4.5 else ('L' if r >= 3 else '×')
+            inner = (f'<div style="font:700 11pt/1 {HF};color:{fg}">Aa</div><div style="font:600 6pt/1.2 {BF};color:{fg};margin-top:.6mm">{r:.1f} {mark}</div>')
+            body += box(x, y, cw - 1, ch - 1, inner, f'background:{bg};border:.25mm solid {LINE};border-radius:1mm;display:flex;flex-direction:column;align-items:center;justify-content:center;')
+    y = top + n * ch + 3
+    body += cap(18, y, f'<b>✓</b> {T["pass_aa"]} &nbsp; <b>L</b> {T["pass_large"]} &nbsp; <b>×</b> {T["pass_none"]}', 261)
+    roles = (cfg.get('digital') or {}).get('roles', [])
+    if roles:
+        chips = ''.join(f'<span style="display:inline-block;margin:0 3mm 1.5mm 0;font:7pt {BF};color:{GREY}"><span style="display:inline-block;width:3.2mm;height:3.2mm;border-radius:50%;background:{norm(r["hex"])};border:.25mm solid {LINE};vertical-align:-.8mm;margin-right:1.2mm"></span>{r["role"]}</span>' for r in roles)
+        body += box(18, y + 7, 261, 14, f'<b style="font:700 8pt {HF}">{T["roles"]}</b><br>{chips}')
+    page('contrast', body)
+
+
 def p_handover():
     tree = f"""logo/svg/   {len(man['layouts'])} × 5 · master
 logo/pdf/   print
 logo/png/   512 / 2048 px
 logo/icons/ app icons, favicon
 templates/  email-signature.html"""
+    if 'digital' in cfg:
+        tree += f"\n{cfg['slug']}.tokens.json  design tokens"
     body = box(18, 48, 135, 55, f'<pre style="font:10pt/1.9 monospace;margin:0">{tree}</pre>', f'background:{TINT};padding:6mm;border-radius:2mm')
     body += txt(165, 48, 114, f"{cfg['slug']}-<b>layout</b>-<b>colour</b><br><br>layout: {', '.join(man['layouts'])}<br>colour: {', '.join(man['variants'])}", 10, GREY)
-    pts = content.get('open_points', []) + [T['cmyk_note']]
+    pts = content.get('open_points', [])
+    if any(k in cfg and not cfg[k].get('approved') for k in ('strategy', 'voice')):
+        pts = pts + [T['proposal_open']]
+    pts = pts + [T['cmyk_note']]
+    gov = ' · '.join(x for x in (f'{T["version"]} {cfg.get("version", "0.1")}', f'{T["updated"]} {cfg["updated"]}' if cfg.get('updated') else '', f'{T["owner"]} {cfg["owner"]}' if cfg.get('owner') else '') if x)
+    body += txt(165, 86, 114, gov, 9, GREY)
     body += box(18, 112, 261, 78, f'<b style="font:700 12pt {HF}">{T["open_h"]}</b><ol style="font:9pt/1.55 {BF};margin:3mm 0 0;padding-left:5mm">' + ''.join(f'<li>{p}</li>' for p in pts) + '</ol>', f'border:.4mm solid {ACCENT};border-radius:2mm;padding:4mm 6mm')
     page('handover', body, '')
 
 
 p_cover()
-for fn in (p_idea, p_primary, p_construction, p_space, p_variants, p_colourv, p_misuse, p_palette, p_type, p_graphic, p_photo):
+CORE = ([p_idea] + ([p_strategy] if cfg.get('strategy') else []) + ([p_voice] if cfg.get('voice') else [])
+        + [p_primary, p_construction, p_space, p_variants, p_colourv, p_misuse, p_palette] + ([p_contrast] if 'digital' in cfg else [])
+        + [p_type, p_graphic, p_photo])
+for fn in CORE:
     fn()
 APP_FNS = {n[2:]: f for n, f in list(globals().items()) if n.startswith('a_')}
 for a in APPS:
@@ -514,6 +773,9 @@ table{{border-collapse:collapse;font-size:6.5pt}} td{{padding:2.2mm 1mm;border-b
 doc = (f'<!doctype html><html lang="{cfg.get("language", "en")}"><head><meta charset="utf-8"><title>{NAME} — {T["guidelines"]}</title>'
        f'{FONT_LINKS}<style>{CSS}</style></head><body>{"".join(pages)}</body></html>')
 (OUT / 'guide.html').write_text(doc)
+
+if 'digital' in cfg:
+    (OUT / f"{cfg['slug']}.tokens.json").write_text(json.dumps(digital.build(cfg), indent=2) + '\n')
 
 tpl = OUT / 'templates'
 tpl.mkdir(exist_ok=True)
