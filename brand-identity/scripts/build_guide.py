@@ -627,7 +627,22 @@ def a_merch():
     tee = f'<svg viewBox="0 0 300 320" style="width:100%;height:100%"><path d="M100 14Q150 48 200 14L282 56L258 118L226 104V308H74V104L42 118L18 56Z" fill="{DARK}"/></svg>'
     tote = '<svg viewBox="0 0 240 320" style="width:100%;height:100%"><path d="M72 102V54Q72 14 120 14Q168 14 168 54V102" fill="none" stroke="#c9bfa8" stroke-width="13"/><rect x="18" y="92" width="204" height="220" rx="4" fill="#e9e1cf"/></svg>'
     mug = f'<svg viewBox="0 0 200 200" style="width:100%;height:100%"><path d="M150 55Q192 55 192 95Q192 138 148 138" fill="none" stroke="{PRIMARY}" stroke-width="15"/><path d="M20 22H152V172Q152 188 136 188H36Q20 188 20 172Z" fill="{PRIMARY}"/></svg>'
-    body = (box(18, 46, 84, 90, tee) + place(60, 70, 17, 16, SYM, 'reversed') + cap(18, 140, T['tee'], 84)
+    # The shirt is drawn at 1 mm = 12.2 mm of cotton (a 520 mm torso). A left-chest print is small, like the Nike or Adidas
+    # chest logo: about 9 cm wide for a wide mark, 8 cm tall for a compact one. A close-up (x5) shows it clearly.
+    REAL, K = 12.2, 5
+    asp = man['layouts'][SYM]['aspect']
+    cm = min(9.0, 8.0 * asp) if asp < 1.2 else 9.0
+    lw = cm * 10 / REAL if asp >= 1.2 else 80 * asp / REAL
+    lh = lw / asp
+    cx, cy = 60 + 100 / REAL, 72                 # wearer's left chest: 10 cm off the centre line, 12 cm below the collar
+    size_note = T['tee_real_wide'].format(cm=f'{cm:g}') if asp >= 1.2 else T['tee_real_tall'].format(cm='8')
+    mw, mh = 14, 8                               # the stretch of shirt the close-up shows
+    closeup = (box(209, 150, mw * K, mh * K, place(mw * K / 2 - lw * K / 2, mh * K / 2 - lh * K / 2, lw * K, lh * K, SYM, 'reversed'),
+                   f'background:{DARK};overflow:hidden;border-radius:1.5mm;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.02) 0 .35mm,transparent .35mm 1.1mm)')
+               + cap(209, 191, T['tee_close'], mw * K))
+    marker = box(cx - mw / 2, cy - mh / 2, mw, mh, '', 'border:.25mm dashed rgba(255,255,255,.75);border-radius:.6mm')
+    body = (box(18, 46, 84, 90, tee) + place(cx - lw / 2, cy - lh / 2, lw, lh, SYM, 'reversed') + marker + closeup
+            + cap(18, 140, T['tee'] + ' · ' + size_note, 84)
             + box(108, 46, 68, 90, tote) + place(122, 80, 40, 40, None) + cap(108, 140, T['tote'], 68)
             + box(182, 58, 48, 48, mug) + place(190, 71, 25, 24, SYM, 'white') + cap(182, 110, T['mug'], 48)
             + paper(236, 56, 43, 78, place(5, 8, 33, 16, None) + box(8, 28, 27, 30, '', f'background:{TINT}') + txt(5, 62, 35, f'<b>{T["person"]}</b><br>{T["role"]}', 7)) + cap(236, 137, T['badge'], 43)

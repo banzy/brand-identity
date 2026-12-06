@@ -44,6 +44,15 @@ character; colours or fonts that must stay; **language of the guide**; which app
 (**the full set is the default: stationery, envelopes, documents, email, social, signage, vehicles, merchandise, plus the app icon and the website; never trim it by sector or leave an application out of the question**. Offer every one, pre-selected, and remove only what the client explicitly drops; `references/applications.md` says where each matters more); photos they own; web address and tagline; and, for the website, the services, opening hours and contact details (read them from their current site first).
 Mockups are flat vector by default; photo-style mockups only if asked.
 
+**Close the round with one optional, open question, before any work starts: "Any extra directives I should
+follow?"** Give a few examples so it is easy to answer or skip: colours or styles to avoid, brands to resemble or
+not resemble, a tone or mood reference, formats or print suppliers the files must suit, accessibility or legal
+requirements, an existing guideline to respect, a deadline, extra pieces to design. An empty answer is fine; do
+not ask twice. Write what they say into `directives` in `brand.json` (a list, in their own words), treat each as
+binding, and in step 5 check the result against every one. In the report say which were followed and how. If a
+directive would break a rule that protects the client (redrawing the logo, inventing facts), say so and offer
+the closest honest alternative instead of silently dropping it.
+
 ### 2b. Strategy and voice, when they are wanted
 Only when the user gave a purpose, or asks for strategy, positioning or tone of voice. Do not invent one
 for a brand that has not given you anything to start from. From their purpose and the character words,
@@ -53,7 +62,7 @@ the `strategy` and `voice` keys of `brand.json`: they become two pages and are s
 user approves them** (then set `"approved": true`). No invented history, awards, customers or numbers.
 
 ### 3. Define the system
-Write `brand.json` (full format in `references/config.md`) and design the graphic element as one or two
+Write `brand.json`, including the client's `directives` (full format in `references/config.md`), and design the graphic element as one or two
 SVG files built from the logo's own geometry. State the system in a few lines and get a yes before
 producing pages when the choices are big (new palette, new lockup, new type).
 **The website is part of every identity, built in the same run as the guide and the logo files**, never as a later

@@ -33,3 +33,9 @@ Do not hand-draw a different vehicle per brand; change the brand's `vehicle_rule
 
 Sector rules to mention where relevant: invoices and food labels have legal fields that vary by country;
 signs and vehicle liveries may need permits; production needs the supplier's template.
+
+T-shirt and workwear: show the logo at the size it is really printed. A left-chest print on an adult shirt is
+small: about 9 cm wide for a wide mark and 8 cm tall for a compact one, the scale of the Nike or Adidas chest
+logo (7 to 10 cm). Never fill the chest. The merch page draws the shirt at 1 mm = 12 mm of cotton, so the print
+looks small on purpose, and adds a 5x close-up of that patch of cloth so the artwork can still be judged. Larger
+prints (a back or a full front) are a separate, deliberate choice: add them as a custom page, with their size.

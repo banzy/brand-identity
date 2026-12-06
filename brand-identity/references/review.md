@@ -5,6 +5,8 @@ Look at every page at full size where in doubt.
 (especially reversed and one-ink versions; knock-outs not filled in) · optically centred, not just
 mathematically · clear space respected in applications · small sizes legible.
 
+**Directives** (when `directives` exist): each one is met and visible in the result, or the report says why not.
+
 **Layout**: nothing overlaps text, wheels, window cut-outs or folds · nothing touches page edges by accident ·
 captions sit with their object · no near-empty or crowded pages · placeholders not clipped.
 
