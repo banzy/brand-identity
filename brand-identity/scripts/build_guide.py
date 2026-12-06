@@ -14,18 +14,28 @@ T = json.loads((SKILL / 'assets/strings.en.json').read_text())
 if cfg.get('strings'):
     own = json.loads(rel(cfg, cfg['strings']).read_text())
     missing = [k for k in T if k not in own]
-    if missing:
-        die(f'strings file lacks keys: {missing}')
+    if missing:   # a newer skill may add text: show it in English rather than fail, and say so
+        print(f'WARNING: strings file lacks {len(missing)} keys, shown in English: {missing}')
+        own = {**T, **own}
     T = own
+# the client's own contact details, when they gave them, replace the placeholders in the mockups
+CONTACT = cfg.get('contact', {})
+for key in ('address', 'legal'):
+    if CONTACT.get(key):
+        T[key] = html.escape(CONTACT[key])
 content = cfg.get('content', {})
 C = cfg['colours']
 DARK, PRIMARY = norm(C['dark']), norm(C['primary'])
 ACCENT, TINT = norm(C.get('accent', PRIMARY)), norm(C.get('tint', '#f3f3f1'))
 GREY, LINE = '#5f6270', '#dddee3'
 APPS = cfg.get('applications', ['stationery', 'envelopes', 'documents', 'email', 'social', 'signage', 'vehicles', 'merch'])
+if 'website' in cfg and 'website' not in APPS:
+    APPS = APPS + ['website']   # the one-page site built by build_site.py
 NAME = html.escape(cfg['name'])
 TAG = html.escape(cfg.get('tagline', ''))
 WEB = html.escape(cfg.get('web', 'example.com'))
+PHONE = html.escape(CONTACT.get('phone', '+00 000 000 000'))
+EMAIL = html.escape(CONTACT.get('email', f'name@{cfg.get("web", "example.com")}'))
 
 ASSETS = OUT / 'assets'
 ASSETS.mkdir(parents=True, exist_ok=True)
@@ -149,7 +159,7 @@ def p_cover():
     body = graphic(150, 90, 129, 100, True) + place(18, 18, 110, 32, None, 'reversed', 'left top')
     # keep hyphenated words whole in the big headline
     headline = re.sub(r'(\S+-\S+)', r'<span style="white-space:nowrap">\1</span>', TAG or NAME)
-    body += txt(18, 100, 150, headline, 38, text_on(DARK), 700, HF, 'line-height:1.05')
+    body += txt(18, 100, 128 if GRAPHIC else 150, headline, 38, text_on(DARK), 700, HF, 'line-height:1.05')
     body += txt(18, 178, 180, f'{T["guidelines"]} · {T["version"]} {cfg.get("version", "0.1")}', 11, text_on(DARK))
     page('cover', body, bg=DARK, listed=False, head=False, folio=False)
 
@@ -223,14 +233,18 @@ def p_variants():
     cells = [(T[k], tile, k) for k in man['layouts']]
     cells += [(T['app_icon'], 'icon', 'app-icon'), (T['favicon'], 'icon', 'favicon')]
     cells = cells[:8]
+    notes = content.get('variant_notes', [])
+    h = 56 if len(cells) > 4 else 84   # one row of tiles: let them stand taller, with a line on when to use each
     body = ''
     for i, (label, kind, key) in enumerate(cells):
         x, y = 18 + (i % 4) * 66.3, 48 + (i // 4) * 70
         if kind == 'icon':
-            body += box(x, y, 62, 56, img(f'logo/icons/{key}.svg', f'width:34mm;height:34mm;outline:.25mm solid {LINE};border-radius:20%'), f'background:{TINT};border-radius:2mm;display:flex;align-items:center;justify-content:center')
+            body += box(x, y, 62, h, img(f'logo/icons/{key}.svg', f'width:34mm;height:34mm;outline:.25mm solid {LINE};border-radius:20%'), f'background:{TINT};border-radius:2mm;display:flex;align-items:center;justify-content:center')
         else:
-            body += tile(x, y, 62, 56, TINT, key)
-        body += cap(x, y + 58, label, 62)
+            body += tile(x, y, 62, h, TINT, key)
+        body += cap(x, y + h + 2, label, 62)
+        if i < len(notes):
+            body += txt(x, y + h + 8, 62, notes[i], 7.5, GREY)
     page('variants', body)
 
 
@@ -335,7 +349,7 @@ def p_photo():
 def a_stationery():
     front = place(14, 12, 57, 28, None, 'reversed') + graphic(55, 36, 28, 18, True)
     back = (place(65, 6, 14, 14, SYM) + txt(7, 7, 55, T['person'], 11, weight=700, font=HF) + txt(7, 13, 55, T['role'], 7.5, GREY)
-            + txt(7, 33, 70, f'+00 000 000 000<br>name@{WEB}<br>{WEB}<br>{T["address"]}', 7, GREY))
+            + txt(7, 33, 70, f'{PHONE}<br>{EMAIL}<br>{WEB}<br>{T["address"]}', 7, GREY))
     sheet = (place(12, 10, 36, 16, None, pos='left top') + txt(62, 11, 32, f'{WEB}<br>{T["address"]}', 5.5, GREY, extra='text-align:right')
              + txt(12, 37, 70, f'{T["client"]}<br>{T["address"]}<br><br><b>{T["subject"]}</b><br><br>{T["dear"]}', 6.5)
              + lines(12, 68, 81, 8) + txt(12, 100, 60, f'{T["regards"]}<br><br><b>{T["person"]}</b><br>{T["role"]}', 6.5)
@@ -370,11 +384,37 @@ def a_documents():
 
 def a_email():
     sig = (txt(8, 10, 120, f'{T["dear"]}', 9) + lines(8, 18, 110, 4, 4) + txt(8, 38, 60, T['regards'], 9) + place(8, 50, 24, 24, SYM)
-           + box(37, 50, .4, 24, '', f'background:{LINE}') + txt(41, 51, 90, f'<b>{T["person"]}</b><br>{T["role"]} · {NAME}<br>+00 000 000 000<br>name@{WEB}<br>{WEB}', 8.5, GREY))
+           + box(37, 50, .4, 24, '', f'background:{LINE}') + txt(41, 51, 90, f'<b>{T["person"]}</b><br>{T["role"]} · {NAME}<br>{PHONE}<br>{EMAIL}<br>{WEB}', 8.5, GREY))
     news = (box(0, 0, 109, 30, '', f'background:{DARK}') + place(8, 6, 46, 18, None, 'reversed', 'left') + photo(0, 30, 109, 45, 0)
             + txt(8, 83, 93, TAG or NAME, 15, weight=700, font=HF) + lines(8, 101, 93, 4, 4) + box(8, 120, 36, 9, '', f'background:{PRIMARY};border-radius:1.5mm'))
     body = paper(18, 48, 140, 100, sig) + cap(18, 151, T['signature'], 140) + paper(170, 44, 109, 145, news) + cap(170, 191, T['newsletter'], 100)
     page('email', body, bg=TINT)
+
+
+def a_website():
+    names = ('site-desktop.png', 'site-mobile.png', 'site-full-a.png', 'site-full-b.png')
+    if not all((ASSETS / n).exists() for n in names):
+        die('website: run build_site.py before build_guide.py')
+    from PIL import Image
+    size = {n: Image.open(ASSETS / n).size for n in names}
+    dw, dh = size['site-desktop.png']
+    w = 190
+    h = w * dh / dw
+    dots = ''.join(box(3 + i * 3.2, 2.1, 2, 2, '', f'background:{c};border-radius:50%') for i, c in enumerate(('#ff5f57', '#febc2e', '#28c840')))
+    desk = box(18, 48, w, 7, dots, 'background:#e9eaee;border-radius:2mm 2mm 0 0') + box(18, 55, w, h, img('assets/site-desktop.png', 'width:100%;display:block'), f'border:.25mm solid {LINE};overflow:hidden')
+    mw = 50
+    mh = mw * size['site-mobile.png'][1] / size['site-mobile.png'][0]
+    phone = box(224, 48, mw + 2.4, mh + 2.4, box(1.2, 1.2, mw, mh, img('assets/site-mobile.png', 'width:100%;display:block'), 'overflow:hidden;border-radius:3mm'), f'background:{DARK};border-radius:4.5mm')
+    body = desk + cap(18, 58 + h, T['site_desktop'], w) + phone + cap(224, 52 + mh, T['site_mobile'], mw + 2.4)
+    page('website', body, bg=TINT)
+    (fw, fa), (_, fb) = size['site-full-a.png'], size['site-full-b.png']
+    sw = min(128.5, 138 * fw / max(fa, fb))
+    xs = (18, 18 + 261 - sw)
+    body = ''
+    for x, n, label in ((xs[0], 'site-full-a.png', T['site_top']), (xs[1], 'site-full-b.png', T['site_bottom'])):
+        ih = sw * size[n][1] / size[n][0]
+        body += box(x, 46, sw, ih, img('assets/' + n, 'width:100%;display:block'), f'border:.25mm solid {LINE};overflow:hidden') + cap(x, 48 + ih, label, sw)
+    page('website_full', body, bg=TINT)
 
 
 def a_social():
@@ -718,11 +758,15 @@ logo/icons/ app icons, favicon
 templates/  email-signature.html"""
     if 'digital' in cfg:
         tree += f"\n{cfg['slug']}.tokens.json  design tokens"
-    body = box(18, 48, 135, 55, f'<pre style="font:10pt/1.9 monospace;margin:0">{tree}</pre>', f'background:{TINT};padding:6mm;border-radius:2mm')
+    if 'website' in cfg:
+        tree += "\nwebsite/     static first page"
+    body = box(18, 48, 135, 62 if 'website' in cfg else 55, f'<pre style="font:10pt/1.9 monospace;margin:0">{tree}</pre>', f'background:{TINT};padding:6mm;border-radius:2mm')
     body += txt(165, 48, 114, f"{cfg['slug']}-<b>layout</b>-<b>colour</b><br><br>layout: {', '.join(man['layouts'])}<br>colour: {', '.join(man['variants'])}", 10, GREY)
     pts = content.get('open_points', [])
     if any(k in cfg and not cfg[k].get('approved') for k in ('strategy', 'voice')):
         pts = pts + [T['proposal_open']]
+    if 'website' in cfg:
+        pts = pts + [T['website_open']]
     pts = pts + [T['cmyk_note']]
     gov = ' · '.join(x for x in (f'{T["version"]} {cfg.get("version", "0.1")}', f'{T["updated"]} {cfg["updated"]}' if cfg.get('updated') else '', f'{T["owner"]} {cfg["owner"]}' if cfg.get('owner') else '') if x)
     body += txt(165, 86, 114, gov, 9, GREY)
@@ -786,5 +830,5 @@ w = round(min(72, 64 * man['layouts'][SYM]['aspect']))
     f'<table cellpadding="0" cellspacing="0" border="0" style="font-family:Arial,Helvetica,sans-serif;color:{GREY};font-size:12px;line-height:18px"><tr>\n'
     f'<td style="padding-right:16px;border-right:2px solid {LINE}"><img src="signature-logo.png" width="{w}" alt="{NAME}" style="display:block"></td>\n'
     f'<td style="padding-left:16px"><div style="font-size:15px;font-weight:bold;color:{DARK}">{T["person"]}</div><div>{T["role"]} · {NAME}</div>'
-    f'<div>+00 000 000 000 · name@{WEB}</div><div><a href="https://{WEB}" style="color:{PRIMARY}">{WEB}</a></div></td></tr></table>\n')
+    f'<div>{PHONE} · {EMAIL}</div><div><a href="https://{WEB}" style="color:{PRIMARY}">{WEB}</a></div></td></tr></table>\n')
 print(len(pages), 'pages ->', OUT / 'guide.html')

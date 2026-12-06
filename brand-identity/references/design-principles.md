@@ -40,6 +40,14 @@ The scripts keep them: reversed and one-colour files carry the same fade in the 
 flexo and vinyl cutting cannot print a fade. Agree a solid treatment with the user (steps, smaller shapes,
 lines), prepare it as a copy of the SVG with the same elements, and set `one_ink_source`.
 
+## Several flat inks
+When tones, not outlines, separate the shapes (a black animal over brown rays on a cream disc), the black, white
+and mono files fuse them into one blob. Prepare `one_ink_source` as a copy of the SVG with the same elements:
+the lightest tone becomes paper (an empty path), and shapes in front keep a thin clear gap (about 0.7% of the
+logo's width) cut from the shapes behind by boolean difference of the logo's own paths (for example with
+`skia-pathops`: ask before installing it). On dark backgrounds `reversed_keep` lets an element that should stay
+dark (the animal, on its light disc) keep its colour while the rest turns light. Both are proposals to approve.
+
 ## Fused parts
 Letters often share one compound path. `scripts/split_path.py` separates them without changing geometry.
 

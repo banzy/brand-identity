@@ -10,8 +10,10 @@ your logo is made of, so applications look related even where the logo is small 
 redraws or retypes the logo: it groups, places and recolours the original vectors. Anything that would
 change the mark (a new lockup, a simplified favicon, altered colours) is a proposal you approve first.
 
-**Optional pages, only when you ask or supply the input:** purpose and positioning, voice and tone, a
-computed colour-contrast page, and a design-tokens file (`<brand>.tokens.json`, W3C format) for developers.
+**Optional, only when you ask or supply the input:** purpose and positioning, voice and tone, a computed
+colour-contrast page, a design-tokens file (`<brand>.tokens.json`, W3C format) for developers, and a
+**one-page static website** (plain HTML and CSS, no scripts) built from the brand and checked at phone, tablet
+and desktop widths.
 
 ## Install
 
@@ -60,9 +62,9 @@ before handing over.
       SKILL.md        the designer's workflow and rules
       agents/         Codex metadata
       references/     design principles, applications and sizes, review checklist, brand.json format,
-                      strategy, voice, digital (contrast, tokens) and imagery guides
-      scripts/        logo inspection, path splitting, logo package, guide builder, vehicle drawings,
-                      design tokens, PDF check
+                      strategy, voice, digital (contrast, tokens), imagery and website guides
+      scripts/        logo inspection, path splitting, logo package, one-page website, guide builder,
+                      vehicle drawings, design tokens, PDF check
       assets/         the guide's fixed English text (translated per brand)
 
 ## Limits

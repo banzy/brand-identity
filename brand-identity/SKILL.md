@@ -1,6 +1,6 @@
 ---
 name: brand-identity
-description: Act as a senior graphic designer and turn any logo into a complete brand identity - a brand guidelines PDF of 13+ A4 landscape pages (construction, clear space, variants, monochrome, colour, typography, graphic element, stationery, documents, email, social, app, signage, vehicles, merchandise, packaging) plus a logo file package (SVG, PDF, PNG, app icons, favicon, email signature). Use whenever the user has a logo and wants a brand book, brand guidelines, brand manual, identity system, logo variants, mockups or applications of a logo, or says things like "do the branding for this logo", "manual de identidad", "imagen corporativa" or "manual de marca", even if they only name a few of these pieces. Not for inventing a new logo, and not for only vectorising one.
+description: Act as a senior graphic designer and turn any logo into a complete brand identity - a brand guidelines PDF of 13+ A4 landscape pages (construction, clear space, variants, monochrome, colour, typography, graphic element, stationery, documents, email, social, app, signage, vehicles, merchandise, packaging) plus a logo file package (SVG, PDF, PNG, app icons, favicon, email signature) and, when wanted, a one-page static website proposal. Use whenever the user has a logo and wants a brand book, brand guidelines, brand manual, identity system, logo variants, mockups or applications of a logo, or says things like "do the branding for this logo", "manual de identidad", "imagen corporativa" or "manual de marca", even if they only name a few of these pieces. Not for inventing a new logo, and not for only vectorising one.
 ---
 
 # Brand identity from a logo
@@ -56,12 +56,16 @@ user approves them** (then set `"approved": true`). No invented history, awards,
 Write `brand.json` (full format in `references/config.md`) and design the graphic element as one or two
 SVG files built from the logo's own geometry. State the system in a few lines and get a yes before
 producing pages when the choices are big (new palette, new lockup, new type).
-For products with a screen, add `digital` (colour roles): the guide then gets a colour-contrast page measured
+For a website, add a `website` key: the skill builds a one-page static site (plain HTML and CSS, no scripts)
+from the brand's colours, type and graphic element, and shows it in the guide (`references/website.md`). Offer it
+when the client has no site or an old one; ask for the services, contact details and any licensed photo, and
+never invent them. For products with a screen, add `digital` (colour roles): the guide then gets a colour-contrast page measured
 from the palette, and a design-tokens file is written (`references/digital-system.md`). For photography,
 illustration, icons and motion rules see `references/imagery.md`.
 
 ### 4. Produce
     python3 <skill>/scripts/logo_package.py brand.json
+    python3 <skill>/scripts/build_site.py brand.json     # only with a `website` key; before the guide, which shows its screenshots
     python3 <skill>/scripts/build_guide.py brand.json
     python3 <skill>/scripts/render_check.py brand.json
 
@@ -71,7 +75,7 @@ your own page and add it through `custom_pages`.
 ### 5. Review like an art director
 Fix every layout issue the checker reports, then **look at every contact sheet**. The templates are a
 starting layout that has not met this logo before: very wide, very tall or very fine marks will need
-changes. Run through `references/review.md`, including strategy and voice when those pages exist. Edit `brand.json`, add custom pages, or copy
+changes. Run through `references/review.md`, including strategy and voice when those pages exist, and `checks/site-390.png`, `site-768.png`, `site-1440.png` when there is a website. Edit `brand.json`, add custom pages, or copy
 `build_guide.py` into the project and adapt it there, then rebuild. Do not edit the skill's copy to suit
 one brand.
 

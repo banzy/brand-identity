@@ -209,5 +209,14 @@
  "owner": "Owner",
  "pass_aa": "4.5:1 or more: body text (WCAG 2.2 AA)",
  "pass_large": "3:1 or more: large text and interface parts only",
- "pass_none": "below 3:1: do not pair"
+ "pass_none": "below 3:1: do not pair",
+ "t_website": "Website home page",
+ "l_website": "A one-page static proposal in plain HTML and CSS, built from the brand's colours, type and graphic element.",
+ "t_website_full": "Website home page, full length",
+ "l_website_full": "The same page from top to bottom, in two halves.",
+ "site_desktop": "Desktop, 1440 px wide, first screen",
+ "site_mobile": "Phone, 390 px wide, first screen",
+ "site_top": "Top of the page",
+ "site_bottom": "Bottom of the page",
+ "website_open": "The website is a proposal: its text and photos are placeholders until supplied, fonts should be hosted on your own server, and the page needs the privacy and cookie notices your country requires before launch."
 }

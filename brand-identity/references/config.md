@@ -7,7 +7,8 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
   "source": "logo.svg", "out": "deliverables",
 
   "parts": {"symbol": [0,1], "wordmark": [2,3]},   // omit what the logo does not have
-  "one_ink_source": "logo-solid.svg",  // optional artwork for black/white files when fades cannot print (needs approval)
+  "one_ink_source": "logo-solid.svg",  // optional artwork for black, white and mono files when fades or tones cannot print (needs approval)
+  "reversed_keep": [],             // elements that keep their own colour on dark (e.g. a dark animal sitting on a light disc)
   "knockout": [],                  // light shapes sitting on dark ones: they stay the background colour in one-ink versions
   "favicon_parts": [0],            // optional simplified small-size cut (needs approval)
   "compose": {"horizontal": {"word_height": 0.42, "gap": 0.16},   // optional new arrangements (need approval);
@@ -34,6 +35,16 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
   "photos": [],                    // licensed files only; the first two also back reversed-logo examples
   "applications": ["stationery","envelopes","documents","email","social","signage","vehicles","merch"],
   "vehicles": ["car", "truck"],     // optional: bodies shown after the vans (car, truck); the vans and the livery page are always drawn
+  "contact": {"phone": "", "email": "", "address": "", "legal": ""},   // optional: the client's real details replace the placeholders in mockups; never invent them
+  "website": {                      // its presence adds a one-page static site (build_site.py) and two guide pages; see website.md
+    "headline": "", "lead": "", "eyebrow": "", "title": "", "description": "",   // defaults: tagline, voice.elevator or strategy.what, name + tagline
+    "cta": {"label": "Call us", "href": "tel:+10000000000"}, "cta2": {"label": "", "href": ""},   // default: call, else email
+    "services": [{"title": "", "text": ""}],        // 3 to 6, supplied by the client; placeholders if absent
+    "values": [""], "about": "", "hours": "", "contact_text": "", "footer": "",   // values, about default to strategy.values, voice.boilerplate
+    "photo": "hero.jpg",                             // optional licensed photo behind the hero
+    "social": [{"label": "", "href": ""}],
+    "services_title": "", "values_title": "", "about_title": "", "contact_title": "", "skip_label": "", "menu_label": ""   // page words, in the page language
+  },
   "updated": "YYYY-MM-DD", "owner": "",   // shown with the version on the handover page
 
   // optional pages, each shown as a proposal until "approved": true (see references/brand-strategy.md, verbal-identity.md)
@@ -52,6 +63,7 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
     "idea": [{"title": "", "text": "", "layout": "symbol"}],   // 1-3; or "image": "part.svg"
     "unit_note": "what u is", "construction_notes": ["", ""],
     "primary_note": "", "favicon_note": "", "palette_note": "",
+    "variant_notes": ["when to use each variant, in the order shown: layouts, app icon, favicon"],
     "photo_rules": [{"title": "", "text": ""}], "vehicle_rules": [""],
     "open_points": [""],
     "leads": {"idea": "", "palette": ""}, "titles": {}

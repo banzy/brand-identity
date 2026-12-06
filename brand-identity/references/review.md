@@ -17,6 +17,12 @@ element does not sit behind the logo and is not lost on a body of its own colour
 address large enough for the reading distance · light bodies carry the colour logo, dark or brand-colour
 bodies the reversed or white one · plates, operator names and reflective markings left to local law.
 
+**Website** (when `website` is set): the first screen says what the company does and offers one action ·
+nothing in it is invented (placeholders listed) · header logo at or above its minimum size · text and buttons
+pass 4.5:1 · no horizontal scroll at 390, 768 and 1440 px (look at `checks/site-*.png`, not only the probe) ·
+the graphic element appears once and not behind the logo · links and buttons are tappable · fonts and third
+parties are named in the handover.
+
 **System**: would you recognise the brand on a page with the logo covered? · graphic element used with
 restraint and following its own rule · palette proportions hold.
 

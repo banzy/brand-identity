@@ -133,6 +133,9 @@ def prune(text):
     return ET.tostring(root, encoding='unicode')
 
 
+keep_in_reversed = set(cfg.get('reversed_keep', []))  # elements that keep their own colour on dark (a dark cow on a light disc)
+
+
 def mapper(variant):
     """colour keeps the original; reversed uses the configured map; the rest are one ink."""
     if variant == 'colour':
@@ -152,7 +155,9 @@ def mapper(variant):
                 base = max(stops_of(grads, gid), key=lambda s: weight(s[1], s[2]))[1]
                 colour = table.get(base, base)
             return f'url(#{reink(active, gid, colour, variant)})'
-        return table.get(c, '#ffffff') if variant == 'reversed' else ink
+        if variant == 'reversed':
+            return c if i in keep_in_reversed else table.get(c, '#ffffff')
+        return ink
 
     if variant == 'reversed':
         return paint
@@ -255,7 +260,7 @@ for layout, (keep, transform) in layouts.items():
     box = bounds(keep, transform)
     manifest['layouts'][layout] = {'box': box, 'aspect': box[2] / box[3]}
     for variant in VARIANTS:
-        active = solid if solid and variant in ('black', 'white') else logo
+        active = solid if solid and variant in ('black', 'white', 'mono') else logo
         text = prune(render(keep, transform, mapper(variant), box))
         active = logo
         stem = f"{cfg['slug']}-{layout}-{variant}"
