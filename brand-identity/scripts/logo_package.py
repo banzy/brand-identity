@@ -191,6 +191,12 @@ def composed(kind):
 
 # optional hand-prepared artwork (same element numbering) for processes that cannot print tints
 solid = Logo(rel(cfg, cfg['one_ink_source'])) if cfg.get('one_ink_source') else None
+if solid and typed and len(solid.leaves) == first_typed:   # a typeset name is not in the artwork file: it follows the logo's
+    import copy
+    for node, colour in typed:
+        extra = copy.deepcopy(node)
+        solid.root.append(extra)
+        solid.leaves.append((extra, 'path', colour, 'none'))
 if solid and len(solid.leaves) != len(logo.leaves):
     die('one_ink_source must have the same elements, in the same order, as the source')
 active = logo
