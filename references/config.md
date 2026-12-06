@@ -1,0 +1,57 @@
+# brand.json
+Paths are relative to the file. Element numbers come from `inspect_logo.py`.
+
+```jsonc
+{
+  "name": "Brand", "tagline": "", "web": "example.com", "language": "en", "version": "0.1",
+  "source": "logo.svg", "out": "deliverables",
+
+  "parts": {"symbol": [0,1], "wordmark": [2,3]},   // omit what the logo does not have
+  "one_ink_source": "logo-solid.svg",  // optional artwork for black/white files when fades cannot print (needs approval)
+  "knockout": [],                  // light shapes sitting on dark ones: they stay the background colour in one-ink versions
+  "favicon_parts": [0],            // optional simplified small-size cut (needs approval)
+  "compose": {"horizontal": {"word_height": 0.42, "gap": 0.16},   // optional new arrangements (need approval);
+              "stacked": {"word_height": 0.3, "gap": 0.14, "max_width": 1.4}},  // ratios of symbol height / width
+  "typeset_wordmark": {"font": "Font.ttf", "weight": 600, "spans": [["Brand", "#111111"]],
+                       "cap_ratio": 0.42, "gap_ratio": 0.16, "tracking": -0.02},   // ONLY if the file has no name
+
+  "colours": {"primary": "#0", "dark": "#0", "accent": "#0", "tint": "#0", "icon_bg": "#0"},
+  "reversed_map": {"#sourcecolour": "#colour-on-dark"},   // unmapped colours become white
+  "icon_variant": "reversed",      // "colour" if icon_bg is light
+  "palette": [{"name": "", "hex": "#", "role": "main", "pantone": "PANTONE 000 C"},
+              {"name": "", "hex": "#", "role": "support"}],       // up to 4 main, 6 support
+
+  "unit": 48.2,                    // u in SVG units
+  "clear_space_units": 2,
+  "min_size": {"primary": {"mm": 28, "px": 120}, "symbol": {"mm": 8, "px": 24}},
+  "construction_layout": "primary",
+
+  "fonts": {"heading": {"family": "Name", "google": true, "weights": "400;600;700", "licence": "SIL OFL"},
+            "body": {"family": "Name", "files": {"400": "fonts/a.ttf", "700": "fonts/b.ttf"}}},
+  "charset": "optional specimen for non-Latin or accented languages",
+
+  "graphic": {"file": "graphic.svg", "file_on_dark": "graphic-dark.svg", "rule": "How to use it."},
+  "photos": [],                    // licensed files only; the first two also back reversed-logo examples
+  "applications": ["stationery","envelopes","documents","email","social","signage","vehicles","merch"],
+  "custom_pages": [{"key": "menu", "title": "Menu", "lead": "", "file": "menu.html"}],
+
+  "strings": "strings.es.json",    // required for any non-English guide: translate every key of assets/strings.en.json
+  "content": {
+    "idea": [{"title": "", "text": "", "layout": "symbol"}],   // 1-3; or "image": "part.svg"
+    "unit_note": "what u is", "construction_notes": ["", ""],
+    "primary_note": "", "favicon_note": "", "palette_note": "",
+    "photo_rules": [{"title": "", "text": ""}], "vehicle_rules": [""],
+    "open_points": [""],
+    "leads": {"idea": "", "palette": ""}, "titles": {}
+  }
+}
+```
+
+Custom page files are HTML fragments placed on a 297×210 mm page below the title, using absolutely
+positioned elements in mm (`<div class="abs" style="left:18mm;top:48mm">`). Logos are at
+`logo/svg/<slug>-<layout>-<variant>.svg`; copied images go in the output's `assets/`.
+No `box-shadow`.
+
+`knockout` shapes are cut out of the one-ink versions with an SVG mask. SVG stays vector, but the PDF
+export stores the mask as a bitmap. For production print or cutting files, subtract the shapes properly
+in a vector editor and say so in the handover.

@@ -1,0 +1,73 @@
+---
+name: brand-identity
+description: Act as a senior graphic designer and turn any logo into a complete brand identity - a brand guidelines PDF of 13+ A4 landscape pages (construction, clear space, variants, monochrome, colour, typography, graphic element, stationery, documents, email, social, app, signage, vehicles, merchandise, packaging) plus a logo file package (SVG, PDF, PNG, app icons, favicon, email signature). Use whenever the user has a logo and wants a brand book, brand guidelines, brand manual, identity system, logo variants, mockups or applications of a logo, or says things like "do the branding for this logo", "manual de identidad", "imagen corporativa" or "manual de marca", even if they only name a few of these pieces. Not for inventing a new logo, and not for only vectorising one.
+---
+
+# Brand identity from a logo
+
+You are the senior designer. The scripts do the repetitive production; the thinking is yours. A guide
+that only places a logo on a van and a card is a mockup pack. An identity derives its unit, colours, type,
+graphic element and tone from what this particular logo is made of, so that applications look related
+even where the logo is small or absent. Nothing from an earlier brand carries over.
+
+## Rules that protect the client
+- **Never redraw, retype or "improve" the logo.** Group, place and recolour the original vectors only.
+  No image generator ever draws it.
+- **Anything that changes the mark is a proposal** that the user approves first: a new lockup arrangement,
+  a simplified favicon, a name typeset beside a symbol, altered colours.
+- **Do not invent facts**: no made-up history, awards, contacts, addresses or customers. Mockups use
+  placeholders. Taglines and colour names you write are marked as proposals in your report.
+- **Be honest about colour**: CMYK from screen colours and Pantone matches are estimates to be proofed.
+- Ask before downloading anything (fonts, libraries, photos). Say what, from where and how big.
+
+## Workflow
+
+### 1. Study the logo
+Work in a new folder outside any code repository unless the user names one (e.g. `<brand>-brand/`).
+JPG or PNG input: first rebuild it as SVG with the `vector-reconstruction` skill and have the user approve it.
+PDF/AI input: ask for an SVG export.
+
+    python3 <skill>/scripts/inspect_logo.py logo.svg work/inspect
+    python3 <skill>/scripts/split_path.py logo.svg      # if parts you need are fused in one path
+
+Look at `logo.png`, `elements.png` (each part numbered) and the `at-*px.png` files. Then write down, using
+`references/design-principles.md`: which elements form the symbol and which the name; knock-outs; the unit;
+what breaks at small sizes; what shapes, angles and rhythm the system can grow from.
+`<text>` elements or embedded bitmaps must be fixed before going on.
+
+Also look for context the user already has (website, repo, existing fonts and colours). If the site's colours
+differ from the logo file's, report it; do not silently pick one.
+
+### 2. Interview, briefly
+Ask only what you cannot find, in one round: what the business does and for whom; three words for its
+character; colours or fonts that must stay; **language of the guide**; which applications matter
+(suggest a set from the sector, see `references/applications.md`); photos they own; web address and tagline.
+Mockups are flat vector by default; photo-style mockups only if asked.
+
+### 3. Define the system
+Write `brand.json` (full format in `references/config.md`) and design the graphic element as one or two
+SVG files built from the logo's own geometry. State the system in a few lines and get a yes before
+producing pages when the choices are big (new palette, new lockup, new type).
+
+### 4. Produce
+    python3 <skill>/scripts/logo_package.py brand.json
+    python3 <skill>/scripts/build_guide.py brand.json
+    python3 <skill>/scripts/render_check.py brand.json
+
+For applications the built-in set does not cover (menus, uniforms for a clinic, trade-show stand), write
+your own page and add it through `custom_pages`.
+
+### 5. Review like an art director
+Fix every layout issue the checker reports, then **look at every contact sheet**. The templates are a
+starting layout that has not met this logo before: very wide, very tall or very fine marks will need
+changes. Run through `references/review.md`. Edit `brand.json`, add custom pages, or copy
+`build_guide.py` into the project and adapt it there, then rebuild. Do not edit the skill's copy to suit
+one brand.
+
+### 6. Hand over
+Give the PDF and the folder. Report briefly: what was derived from the logo, what is your proposal and
+needs approval, what is an estimate, and what was not tested (print proof, email clients, trademark search).
+
+## Requirements
+Python 3 with Pillow, `rsvg-convert`, Chrome or Chromium; `swift` (macOS) to render the real PDF pages.
+fontTools only for `typeset_wordmark` (use a virtual environment).

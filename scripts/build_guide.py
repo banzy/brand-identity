@@ -1,0 +1,528 @@
+#!/usr/bin/env python3
+"""Build the brand guidelines (A4 landscape) from brand.json and the logo package.
+Usage: build_guide.py brand.json      -> deliverables/guide.html (then run render_check.py)"""
+import html, json, pathlib, re, shutil, sys
+from common import load_config, rel, norm, rgb, cmyk, contrast, text_on, die
+
+cfg = load_config(sys.argv[1] if len(sys.argv) > 1 else die(__doc__))
+SKILL = pathlib.Path(__file__).resolve().parent.parent
+OUT = cfg['_out']
+man = json.loads((OUT / 'logo/manifest.json').read_text())
+T = json.loads((SKILL / 'assets/strings.en.json').read_text())
+if cfg.get('strings'):
+    own = json.loads(rel(cfg, cfg['strings']).read_text())
+    missing = [k for k in T if k not in own]
+    if missing:
+        die(f'strings file lacks keys: {missing}')
+    T = own
+content = cfg.get('content', {})
+C = cfg['colours']
+DARK, PRIMARY = norm(C['dark']), norm(C['primary'])
+ACCENT, TINT = norm(C.get('accent', PRIMARY)), norm(C.get('tint', '#f3f3f1'))
+GREY, LINE = '#5f6270', '#dddee3'
+APPS = cfg.get('applications', ['stationery', 'envelopes', 'documents', 'email', 'social', 'signage', 'vehicles', 'merch'])
+NAME = html.escape(cfg['name'])
+TAG = html.escape(cfg.get('tagline', ''))
+WEB = html.escape(cfg.get('web', 'example.com'))
+
+ASSETS = OUT / 'assets'
+ASSETS.mkdir(parents=True, exist_ok=True)
+
+
+def asset(path):
+    src = rel(cfg, path)
+    if not src.exists():
+        die(f'missing file {src}')
+    shutil.copy(src, ASSETS / src.name)
+    return f'assets/{src.name}'
+
+
+PHOTOS = [asset(p) for p in cfg.get('photos', [])]
+GRAPHIC = asset(cfg['graphic']['file']) if cfg.get('graphic') else None
+GRAPHIC_DARK = asset(cfg['graphic'].get('file_on_dark', cfg['graphic']['file'])) if GRAPHIC else None
+
+
+# ---- fonts ----------------------------------------------------------------
+def fonts():
+    css, links, fam = '', '', {}
+    for role in ('heading', 'body'):
+        f = cfg['fonts'][role]
+        fam[role] = f['family']
+        if f.get('files'):
+            for weight, path in f['files'].items():
+                css += f'@font-face{{font-family:"{f["family"]}";src:url("{asset(path)}");font-weight:{weight}}}'
+        elif f.get('google', False):
+            q = f['family'].replace(' ', '+')
+            links += f'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family={q}:wght@{f.get("weights", "400;700")}&display=swap">'
+    return css, links, fam
+
+
+FONT_CSS, FONT_LINKS, FAM = fonts()
+HF, BF = f"'{FAM['heading']}'", f"'{FAM['body']}'"
+
+
+# ---- building blocks -------------------------------------------------------
+def src(layout, variant='colour'):
+    return f"logo/svg/{cfg['slug']}-{layout}-{variant}.svg"
+
+
+def best(aspect):
+    """The layout whose shape fits the space best; wordmarks and symbols only if nothing else is close."""
+    full = [k for k in man['layouts'] if k not in ('symbol', 'wordmark')]
+    return min(full, key=lambda k: abs(__import__('math').log(man['layouts'][k]['aspect'] / aspect)))
+
+
+SYM = 'symbol' if 'symbol' in man['layouts'] else 'primary'
+
+
+def box(x, y, w, h, inner='', style='', cls=''):
+    return f'<div class="abs {cls}" style="left:{x}mm;top:{y}mm;width:{w}mm;height:{h}mm;{style}">{inner}</div>'
+
+
+def img(path, style=''):
+    return f'<img src="{path}" style="{style}">'
+
+
+def place(x, y, w, h, layout=None, variant='colour', pos='center'):
+    layout = layout or best(w / h)
+    return box(x, y, w, h, img(src(layout, variant), f'width:100%;height:100%;object-fit:contain;object-position:{pos}'))
+
+
+def tile(x, y, w, h, bg, layout=None, variant='colour', pad=.16, border=False, extra=''):
+    edge = f'border:.25mm solid {LINE};' if border else ''
+    inner = place(w * pad, h * pad, w * (1 - 2 * pad), h * (1 - 2 * pad), layout, variant)
+    return box(x, y, w, h, inner + extra, f'background:{bg};{edge}overflow:hidden;border-radius:2mm')
+
+
+def cap(x, y, text, w=80):
+    return f'<div class="abs cap" style="left:{x}mm;top:{y}mm;width:{w}mm">{text}</div>'
+
+
+def txt(x, y, w, text, size=8, colour=None, weight=400, font=None, extra=''):
+    return (f'<div class="abs" style="left:{x}mm;top:{y}mm;width:{w}mm;font:{weight} {size}pt/1.35 {font or BF};'
+            f'color:{colour or DARK};{extra}">{text}</div>')
+
+
+def graphic(x, y, w, h, dark=False, opacity=1):
+    if not GRAPHIC:
+        return ''
+    return box(x, y, w, h, img(GRAPHIC_DARK if dark else GRAPHIC, 'width:100%;height:100%;object-fit:contain'), f'opacity:{opacity}')
+
+
+def photo(x, y, w, h, i, extra=''):
+    if PHOTOS:
+        return box(x, y, w, h, '', f'background:url({PHOTOS[i % len(PHOTOS)]}) center/cover;{extra}')
+    # no photography: a dark or tint field with the graphic element, never an empty grey box (and not the
+    # primary colour, which the graphic element often is)
+    return box(x, y, w, h, graphic(w * .1, h * .1, w * .8, h * .8, i % 2 == 0), f'background:{DARK if i % 2 == 0 else TINT};overflow:hidden;{extra}')
+
+
+def lines(x, y, w, n, gap=3):
+    return ''.join(box(x, y + i * gap, w * (1, .94, .98, .7)[i % 4], 1.1, '', 'background:#d9dae0;border-radius:1mm') for i in range(n))
+
+
+def paper(x, y, w, h, inner, bg='#fff'):
+    return box(x, y, w, h, inner, f'background:{bg};border:.25mm solid {LINE};overflow:hidden')
+
+
+pages, toc = [], []
+
+
+def page(key, body, lead=None, bg='#fff', listed=True, head=True, folio=True):
+    if lead is None or lead == '':
+        lead = T.get('l_' + key, '')
+    n = len(pages) + 1
+    top = ''
+    if head:
+        top = (f'<h2 class="abs" style="left:18mm;top:17mm">{content.get("titles", {}).get(key, T["t_" + key])}</h2>'
+               f'<p class="abs" style="left:160mm;top:17mm;width:119mm">{content.get("leads", {}).get(key, lead)}</p>')
+    foot = f'<div class="abs folio"><span>{NAME} · {T["guidelines"]}</span><span>{n:02d}</span></div>' if folio else ''
+    pages.append(f'<section class="page" data-key="{key}" style="background:{bg}">{top}{body}{foot}</section>')
+    if listed:
+        toc.append((content.get('titles', {}).get(key, T['t_' + key]), n))
+
+
+# ---- core pages ------------------------------------------------------------
+def p_cover():
+    body = graphic(150, 90, 129, 100, True) + place(18, 18, 110, 32, None, 'reversed', 'left top')
+    # keep hyphenated words whole in the big headline
+    headline = re.sub(r'(\S+-\S+)', r'<span style="white-space:nowrap">\1</span>', TAG or NAME)
+    body += txt(18, 100, 150, headline, 38, text_on(DARK), 700, HF, 'line-height:1.05')
+    body += txt(18, 178, 180, f'{T["guidelines"]} · {T["version"]} {cfg.get("version", "0.1")}', 11, text_on(DARK))
+    page('cover', body, bg=DARK, listed=False, head=False, folio=False)
+
+
+def p_idea():
+    items = content.get('idea', [])
+    if not items:
+        die('content.idea is required: 1-3 entries explaining what the mark is made of')
+    w = (261 - 6 * (len(items) - 1)) / len(items)
+    body = ''
+    for i, it in enumerate(items):
+        x = 18 + i * (w + 6)
+        body += box(x, 55, w, 80, '', f'background:{TINT};border-radius:2mm')
+        body += box(x + 10, 65, w - 20, 60, img(asset(it['image']) if it.get('image') else src(it.get('layout', SYM)), 'width:100%;height:100%;object-fit:contain'))
+        body += txt(x, 142, w, it['title'], 12, weight=700, font=HF) + txt(x, 150, w - 4, it['text'], 9, GREY)
+    page('idea', body, content.get('leads', {}).get('idea', ''))
+
+
+def p_primary():
+    page('primary', tile(18, 48, 261, 130, TINT, 'primary', pad=.18) + cap(18, 182, content.get('primary_note', ''), 261))
+
+
+def p_construction():
+    layout = cfg.get('construction_layout', 'primary')
+    x0, y0, w, h = man['layouts'][layout]['box']
+    u = cfg.get('unit') or h / 8
+    pad = 2 * u
+    vw, vh = w + 2 * pad, h + 2 * pad
+    sw = vh / 900
+    grid = ''.join(f'<line x1="{x0 + i * u}" x2="{x0 + i * u}" y1="{y0 - pad}" y2="{y0 + h + pad}"/>' for i in range(int(w / u) + 1))
+    grid += ''.join(f'<line y1="{y0 + i * u}" y2="{y0 + i * u}" x1="{x0 - pad}" x2="{x0 + w + pad}"/>' for i in range(int(h / u) + 1))
+    k = min(261 / vw, 122 / vh)
+    art = (f'<svg viewBox="{x0 - pad} {y0 - pad} {vw} {vh}" style="width:{vw * k}mm;height:{vh * k}mm">'
+           f'<g stroke="{ACCENT}" stroke-opacity=".35" stroke-width="{sw}">{grid}</g>'
+           f'<image href="{src(layout)}" x="{x0}" y="{y0}" width="{w}" height="{h}"/>'
+           f'<rect x="{x0 - u}" y="{y0}" width="{u}" height="{u}" fill="{ACCENT}" fill-opacity=".8"/></svg>')
+    body = box(18, 46, 261, 122, art, 'display:flex;justify-content:center;align-items:center')
+    notes = [f'<b>u</b> = {content.get("unit_note", "")}'] + content.get('construction_notes', [])
+    body += ''.join(txt(18 + i * 88, 176, 82, n, 9, GREY) for i, n in enumerate(notes[:3]))
+    page('construction', body)
+
+
+def p_space():
+    n = cfg.get('clear_space_units', 2)
+
+    def zone(x, y, w, h, layout):
+        bx, by, bw, bh = man['layouts'][layout]['box']
+        u = cfg.get('unit') or man['layouts']['primary']['box'][3] / 8
+        m = n * u
+        k = min(w / (bw + 2 * m), h / (bh + 2 * m))
+        W, H = (bw + 2 * m) * k, (bh + 2 * m) * k
+        inner = box(m * k, m * k, bw * k, bh * k, img(src(layout), 'width:100%;height:100%'), 'background:#fff')
+        inner += txt(0, m * k / 2 - 2, W, f'{n}u', 8, DARK, 700, extra='text-align:center')
+        return box(x + (w - W) / 2, y + (h - H) / 2, W, H, inner, f'background:{TINT};outline:.3mm dashed {ACCENT}')
+
+    body = zone(18, 48, 170, 75, 'primary') + (zone(18, 128, 170, 62, SYM) if SYM != 'primary' else '')
+    mins = cfg.get('min_size', {})
+    y = 55
+    for layout in [l for l in ('primary', SYM) if l in man['layouts']][:2 if SYM != 'primary' else 1]:
+        m = mins.get(layout, {'mm': 25 if layout == 'primary' else 8, 'px': 120 if layout == 'primary' else 24})
+        asp = man['layouts'][layout]['aspect']
+        body += place(200, y, m['mm'], m['mm'] / asp, layout, pos='left')
+        body += cap(200, y + m['mm'] / asp + 3, f'<b>{T[layout]}</b> · {m["mm"]} mm {T["min_print"]} · {m["px"]} px {T["min_screen"]}', 79)
+        y += m['mm'] / asp + 20
+    body += box(200, y + 4, 40, 14, img('logo/icons/favicon.svg', 'width:32px') + ' &nbsp; ' + img('logo/icons/favicon.svg', 'width:16px'))
+    body += cap(200, y + 20, content.get('favicon_note', T['favicon']), 79)
+    page('space', body, T['l_space'].format(n=n))
+
+
+def p_variants():
+    cells = [(T[k], tile, k) for k in man['layouts']]
+    cells += [(T['app_icon'], 'icon', 'app-icon'), (T['favicon'], 'icon', 'favicon')]
+    cells = cells[:8]
+    body = ''
+    for i, (label, kind, key) in enumerate(cells):
+        x, y = 18 + (i % 4) * 66.3, 48 + (i // 4) * 70
+        if kind == 'icon':
+            body += box(x, y, 62, 56, img(f'logo/icons/{key}.svg', f'width:34mm;height:34mm;outline:.25mm solid {LINE};border-radius:20%'), f'background:{TINT};border-radius:2mm;display:flex;align-items:center;justify-content:center')
+        else:
+            body += tile(x, y, 62, 56, TINT, key)
+        body += cap(x, y + 58, label, 62)
+    page('variants', body)
+
+
+def p_colourv():
+    cells = [(T['v_colour'], '#ffffff', 'colour', True), (T['v_reversed'], DARK, 'reversed', False),
+             (T['v_white'], PRIMARY, 'white', False), (T['v_mono'], TINT, 'mono', False),
+             (T['v_black'], '#ffffff', 'black', True), (T['v_white'], '#000000', 'white', False)]
+    h = 47 if PHOTOS else 62
+    body = ''
+    for i, (label, bg, variant, edge) in enumerate(cells):
+        x, y = 18 + (i % 3) * 88, 46 + (i // 3) * (h + 9)
+        body += tile(x, y, 85, h, bg, None, variant, border=edge) + cap(x, y + h + 1.5, label, 85)
+    if PHOTOS:
+        for i in range(min(2, len(PHOTOS))):
+            x = 18 + i * 132
+            body += photo(x, 158, 129, 31, i, 'border-radius:2mm')
+            body += box(x, 158, 129, 31, '', 'background:rgba(0,0,0,.52);border-radius:2mm') + place(x + 30, 163, 69, 21, None, 'white')
+        body += cap(18, 190.5, T['on_photo'], 120)
+    page('colourv', body)
+
+
+def p_misuse():
+    L = best(2.2)
+    base = 'width:50mm;height:30mm;object-fit:contain;'
+    one = lambda style, v='colour': img(src(L, v), base + style)
+    # a transform, because an SVG in <img> keeps its own proportions whatever object-fit says
+    stretch = 'scaleY(2.3)' if man['layouts'][L]['aspect'] >= 2 else 'scale(1.2,.6)'
+    bad = [('bad_stretch', one(f'transform:{stretch}'), TINT), ('bad_rotate', one('transform:rotate(-18deg)'), TINT),
+           ('bad_hue', one('filter:hue-rotate(130deg) saturate(2) brightness(1.25)'), TINT), ('bad_shadow', one('filter:drop-shadow(2mm 2mm .8mm rgba(0,0,0,.5))'), TINT),
+           ('bad_fade', one('opacity:.25'), TINT), ('bad_contrast', one('', 'mono'), PRIMARY),
+           ('bad_crop', one('transform:translate(24mm,9mm) scale(1.5)'), TINT), ('bad_box', one(f'width:44mm;height:22mm;outline:1.2mm solid {ACCENT}'), TINT)]
+    body = ''
+    for i, (key, art, bg) in enumerate(bad):
+        x, y = 18 + (i % 4) * 66.3, 50 + (i // 4) * 68
+        body += box(x, y, 62, 55, art, f'background:{bg};border-radius:2mm;display:flex;align-items:center;justify-content:center;overflow:hidden')
+        body += cap(x, y + 57, f'<b style="color:#c0262d">✕</b> {T[key]}', 62)
+    page('misuse', body)
+
+
+def p_palette():
+    sw = cfg.get('palette') or [{'name': T['primary'], 'hex': PRIMARY}, {'name': 'Dark', 'hex': DARK}]
+    main, rest = [s for s in sw if s.get('role', 'main') == 'main'], [s for s in sw if s.get('role') == 'support']
+
+    def swatch(x, y, w, h, s, big):
+        c = norm(s['hex'])
+        info = f'HEX {c.upper()}<br>RGB {" ".join(map(str, rgb(c)))}<br>CMYK {" ".join(map(str, s.get("cmyk") or cmyk(c)))}'
+        if s.get('pantone'):
+            info += f'<br>≈ {s["pantone"]}'
+        info += f'<br>{contrast(c, "#fff"):.1f}:1 / {contrast(c, "#000"):.1f}:1' if big else ''
+        inner = f'<div style="font:700 {13 if big else 10}pt {HF}">{s["name"]}</div><div style="font:500 {7.5 if big else 6.5}pt/1.6 monospace">{info}</div>'
+        return box(x, y, w, h, inner, f'background:{c};color:{text_on(c)};padding:3.5mm;display:flex;flex-direction:column;justify-content:space-between;border:.25mm solid {LINE};border-radius:2mm')
+
+    body = ''
+    if main:
+        w = (261 - 3 * (len(main) - 1)) / len(main)
+        body += ''.join(swatch(18 + i * (w + 3), 48, w, 80 if rest else 118, s, True) for i, s in enumerate(main))
+    if rest:
+        w = (261 - 3 * (len(rest) - 1)) / len(rest)
+        body += ''.join(swatch(18 + i * (w + 3), 132, w, 38, s, False) for i, s in enumerate(rest))
+    body += cap(18, 176, content.get('palette_note', ''), 125) + cap(154, 176, T['cmyk_note'] + ' (white / black)', 125)
+    page('palette', body, content.get('leads', {}).get('palette', ''))
+
+
+def p_type():
+    body = ''
+    for i, (role, label) in enumerate([('heading', T['heading_font']), ('body', T['body_font'])]):
+        f = HF if role == 'heading' else BF
+        y = 46 + i * 72
+        body += txt(18, y, 50, 'Aa', 68, weight=700 if role == 'heading' else 400, font=f, extra='line-height:1')
+        body += txt(18, y + 30, 100, f'<b>{FAM[role]}</b><br>{label}. {cfg["fonts"][role].get("licence", "")}', 9, GREY)
+        body += txt(18, y + 45, 115, cfg.get('charset', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br>0123456789 &amp; @ € % ? !'), 12, font=f)
+    y = 46
+    for size, lead, weight, font in [(30, 34, 700, HF), (20, 24, 700, HF), (13, 17, 700, HF), (10, 15, 400, BF), (8, 11, 400, BF)]:
+        body += box(150, y, 129, .25, '', f'background:{LINE}')
+        body += txt(150, y + 4, 28, f'{size} / {lead} pt<br>{weight}', 7, GREY)
+        body += txt(182, y + 3, 97, T['specimen'] if size < 14 else (TAG or NAME), size, weight=weight, font=font, extra='max-height:29mm;overflow:hidden')
+        y += {30: 38, 20: 30, 13: 24, 10: 24, 8: 20}[size]
+    page('type', body)
+
+
+def p_graphic():
+    if not GRAPHIC:
+        die('graphic.file is required: design one supporting element from the shapes in this logo')
+    body = box(18, 48, 128, 100, '', f'background:{TINT};border-radius:2mm') + graphic(26, 56, 112, 84)
+    body += box(151, 48, 128, 100, '', f'background:{DARK};border-radius:2mm') + graphic(159, 56, 112, 84, True)
+    body += txt(18, 156, 261, cfg['graphic'].get('rule', ''), 10, GREY)
+    page('graphic', body)
+
+
+def p_photo():
+    if not PHOTOS:
+        return
+    n = min(4, len(PHOTOS))
+    w = (261 - 4 * (n - 1)) / n
+    body = ''.join(photo(18 + i * (w + 4), 48, w, 105, i, 'border-radius:2mm') for i in range(n))
+    for i, it in enumerate(content.get('photo_rules', [])[:3]):
+        body += txt(18 + i * 88, 160, 82, f'<b>{it["title"]}</b><br>{it["text"]}', 9, GREY)
+    page('photo', body, content.get('leads', {}).get('photo', ''))
+
+
+# ---- applications ----------------------------------------------------------
+def a_stationery():
+    front = place(14, 12, 57, 28, None, 'reversed') + graphic(55, 36, 28, 18, True)
+    back = (place(65, 6, 14, 14, SYM) + txt(7, 7, 55, T['person'], 11, weight=700, font=HF) + txt(7, 13, 55, T['role'], 7.5, GREY)
+            + txt(7, 33, 70, f'+00 000 000 000<br>name@{WEB}<br>{WEB}<br>{T["address"]}', 7, GREY))
+    sheet = (place(12, 10, 36, 16, None, pos='left top') + txt(62, 11, 32, f'{WEB}<br>{T["address"]}', 5.5, GREY, extra='text-align:right')
+             + txt(12, 37, 70, f'{T["client"]}<br>{T["address"]}<br><br><b>{T["subject"]}</b><br><br>{T["dear"]}', 6.5)
+             + lines(12, 68, 81, 8) + txt(12, 100, 60, f'{T["regards"]}<br><br><b>{T["person"]}</b><br>{T["role"]}', 6.5)
+             + txt(12, 137, 70, T['legal'], 5, GREY) + graphic(76, 128, 25, 18))
+    body = (paper(18, 50, 85, 55, front, DARK) + paper(32, 115, 85, 55, back) + cap(18, 176, T['business_card'], 110)
+            + paper(165, 44, 105, 148.5, sheet) + cap(130, 150, T['letterhead'], 32))
+    page('stationery', body, bg=TINT)
+
+
+def a_envelopes():
+    dl = place(8, 7, 34, 15, None, pos='left top') + txt(8, 25, 50, T['address'], 5.5, GREY) + box(68, 28, 44, 18, '', f'border:.3mm dashed {LINE}') + graphic(4, 38, 30, 20)
+    c5 = place(45, 14, 31, 31, SYM, 'white')
+    folder = place(12, 14, 62, 30, None, 'reversed', 'left top') + graphic(30, 55, 68, 50, True) + txt(12, 108, 76, TAG, 16, text_on(DARK), 700, HF) + txt(12, 126, 70, WEB, 8, text_on(DARK))
+    body = (paper(18, 48, 121, 60.5, dl) + cap(18, 111, T['env_dl'], 121) + paper(18, 120, 121, 63, c5, PRIMARY) + cap(18, 186, T['env_c5'], 121)
+            + paper(162, 46, 98, 138, folder, DARK) + cap(162, 187, T['folder'], 98))
+    page('envelopes', body, bg=TINT)
+
+
+def a_documents():
+    rows = ''.join(f'<tr><td>{T["item"]} {i}</td><td>1</td><td>00.00</td></tr>' for i in (1, 2, 3))
+    inv = (place(10, 9, 36, 17, None, pos='left top') + txt(62, 9, 33, T['invoice'], 15, weight=700, font=HF, extra='text-align:right')
+           + txt(10, 32, 60, f'{T["client"]}<br>{T["address"]}', 6.5, GREY)
+           + f'<table class="abs" style="left:10mm;top:52mm;width:85mm"><tr><td><b>{T["description"]}</b></td><td>{T["qty"]}</td><td>{T["amount"]}</td></tr>{rows}</table>'
+           + box(52, 92, 43, 11, f'{T["total"]} &nbsp; 00.00', f'background:{TINT};font:700 8pt {HF};padding:3mm;text-align:right')
+           + txt(10, 112, 80, T['sample'], 26, '#c9cad1', 700, HF, 'transform:rotate(-16deg)') + txt(10, 137, 85, T['legal'], 5, GREY))
+    s1 = place(9, 8, 40, 16, None, 'reversed', 'left top') + txt(9, 33, 80, T['slide_title'], 20, text_on(DARK), 700, HF) + graphic(76, 38, 50, 32, True)
+    bars = ''.join(box(10 + i * 13, 62 - v, 9, v, '', f'background:{PRIMARY if i == 3 else TINT}') for i, v in enumerate([14, 21, 27, 38]))
+    s2 = txt(9, 8, 100, T['slide_two'], 12, weight=700, font=HF) + place(114, 6, 9, 9, SYM) + bars + lines(72, 34, 46, 5)
+    body = paper(18, 44, 105, 148.5, inv) + paper(140, 44, 128, 72, s1, DARK) + paper(140, 121, 128, 72, s2) + cap(18, 194, T['invoice'], 40) + cap(140, 194.5, T['presentation'], 60)
+    page('documents', body, bg=TINT)
+
+
+def a_email():
+    sig = (txt(8, 10, 120, f'{T["dear"]}', 9) + lines(8, 18, 110, 4, 4) + txt(8, 38, 60, T['regards'], 9) + place(8, 50, 24, 24, SYM)
+           + box(37, 50, .4, 24, '', f'background:{LINE}') + txt(41, 51, 90, f'<b>{T["person"]}</b><br>{T["role"]} · {NAME}<br>+00 000 000 000<br>name@{WEB}<br>{WEB}', 8.5, GREY))
+    news = (box(0, 0, 109, 30, '', f'background:{DARK}') + place(8, 6, 46, 18, None, 'reversed', 'left') + photo(0, 30, 109, 45, 0)
+            + txt(8, 83, 93, TAG or NAME, 15, weight=700, font=HF) + lines(8, 101, 93, 4, 4) + box(8, 120, 36, 9, '', f'background:{PRIMARY};border-radius:1.5mm'))
+    body = paper(18, 48, 140, 100, sig) + cap(18, 151, T['signature'], 140) + paper(170, 44, 109, 145, news) + cap(170, 191, T['newsletter'], 100)
+    page('email', body, bg=TINT)
+
+
+def a_social():
+    p1 = place(6, 6, 16, 16, SYM, 'white') + txt(6, 40, 54, TAG or NAME, 16, text_on(PRIMARY), 700, HF)
+    p2 = photo(0, 0, 66, 46, 1) + box(0, 46, 66, 20, '', 'background:#fff') + place(8, 49, 50, 14, None)
+    banner = place(10, 9, 60, 26, None, 'reversed', 'left') + txt(10, 38, 100, TAG, 11, text_on(DARK), 700, HF) + graphic(118, 3, 66, 48, True)
+    site = (place(4, 3, 30, 11, None, pos='left') + box(50, 6, 13, 5, '', f'background:{PRIMARY};border-radius:1mm') + photo(0, 17, 67, 24, 0)
+            + txt(4, 43, 59, TAG or NAME, 8, weight=700, font=HF))
+    body = (paper(18, 48, 66, 66, p1, PRIMARY) + paper(89, 48, 66, 66, p2) + cap(18, 116, T['post'], 100)
+            + box(165, 48, 60, 60, img('logo/icons/app-icon-square.svg', 'width:100%;height:100%;border-radius:50%')) + cap(165, 110, T['profile'], 60)
+            + paper(18, 125, 189, 56, banner, DARK) + cap(18, 183, T['cover'], 60) + paper(212, 125, 67, 56, site) + cap(212, 183, T['website'], 67)
+            + paper(232, 48, 47, 66, photo(0, 0, 47, 66, 2)))
+    page('social', body, bg=TINT)
+
+
+def a_app():
+    def phone(x, inner, bg):
+        return box(x, 46, 64, 135, box(2.5, 2.5, 59, 130, inner, f'background:{bg};border-radius:7mm;overflow:hidden'), 'background:#1b1c21;border-radius:9mm')
+
+    splash = place(14, 50, 31, 31, SYM, 'reversed') + txt(5, 98, 49, NAME, 13, text_on(DARK), 700, HF, 'text-align:center')
+    home = place(5, 8, 30, 12, None, pos='left') + box(5, 24, 49, 32, graphic(20, 6, 26, 22, True), f'background:{DARK};border-radius:3mm') + ''.join(box(5, 61 + i * 17, 49, 14, lines(4, 4, 36, 2), f'border:.25mm solid {LINE};border-radius:2.5mm') for i in range(4))
+    body = phone(18, splash, DARK) + phone(90, home, '#fff') + cap(18, 184, T['phone'], 100)
+    body += box(170, 55, 46, 46, img('logo/icons/app-icon.svg', 'width:100%')) + box(228, 66, 24, 24, img('logo/icons/app-icon.svg', 'width:100%')) + cap(170, 104, T['app_icon'], 80)
+    body += box(170, 125, 40, 12, img('logo/icons/favicon.svg', 'width:32px') + ' &nbsp; ' + img('logo/icons/favicon.svg', 'width:16px')) + cap(170, 140, T['favicon'], 60)
+    page('app', body, bg=TINT)
+
+
+def a_signage():
+    glass = ''.join(box(x, 36, 36, 62, '', 'background:linear-gradient(135deg,#cdd8ea,#eef2f9 45%,#c3cfe4);border:1.2mm solid #50546a') for x in (10, 52, 94))
+    fascia = box(0, 0, 140, 28, place(30, 4, 80, 20, None, 'reversed'), f'background:{DARK}') + glass + box(0, 100, 140, 6, '', 'background:#9a9ba4')
+    way = place(8, 8, 18, 18, SYM, 'reversed') + ''.join(box(8, 36 + i * 15, 38, .3, '', 'background:rgba(255,255,255,.3)') + txt(8, 40 + i * 15, 42, w, 10, text_on(DARK), 700, HF) for i, w in enumerate(T['wayfinding']))
+    body = (box(18, 46, 140, 106, fascia, 'background:#e8e5df;overflow:hidden') + cap(18, 154, T['fascia'], 100) + paper(166, 46, 54, 130, way, DARK) + cap(166, 179, T['totem'], 54)
+            + paper(228, 46, 51, 40, place(7, 7, 37, 20, None, 'mono') + txt(0, 31, 51, WEB, 6, extra='text-align:center'), '#e6e8ec') + cap(228, 88, T['plaque'], 51)
+            + box(230, 104, 1.5, 60, '', 'background:#777c8d') + box(231.5, 106, 46, 40, place(8, 8, 30, 24, SYM, 'white'), f'background:{PRIMARY}') + cap(236, 150, T['projecting'], 43))
+    page('signage', body)
+
+
+def van(x, y, w, body_colour, variant, dark):
+    a = man['layouts'][best(2.4)]['aspect']
+    lw, lh = (260, 260 / a) if 260 / a <= 100 else (100 * a, 100)
+    deco = f'<image href="{GRAPHIC_DARK if dark else GRAPHIC}" x="30" y="114" width="130" height="38"/>' if GRAPHIC else ''
+    wheels = ''.join(f'<circle cx="{c}" cy="200" r="41" fill="#fff"/><circle cx="{c}" cy="200" r="35" fill="#23252d"/><circle cx="{c}" cy="200" r="17" fill="#c9ccd4"/>' for c in (128, 472))
+    art = ('<ellipse cx="300" cy="236" rx="285" ry="7" fill="#000" opacity=".12"/>'
+           f'<path d="M20 38Q20 18 42 18H400Q428 18 446 40L500 105L560 120Q582 126 582 150V192Q582 200 574 200H28Q20 200 20 192Z" fill="{body_colour}" stroke="#b9bdca" stroke-width="2"/>'
+           '<path d="M408 40Q428 40 440 54L486 108H408Z" fill="#33405f"/><path d="M395 30V196" stroke="#8d93a8" opacity=".6"/>'
+           f'{deco}<image href="{src(best(2.4), variant)}" x="{205 - lw / 2}" y="{80 - lh / 2}" width="{lw}" height="{lh}"/>'
+           f'<text x="290" y="180" text-anchor="middle" font-family="{FAM["heading"]}" font-weight="700" font-size="20" fill="{text_on(body_colour, DARK)}">{WEB}</text>{wheels}')
+    return f'<svg class="abs" style="left:{x}mm;top:{y}mm;width:{w}mm;height:{w * 250 / 600}mm" viewBox="0 0 600 250">{art}</svg>'
+
+
+def a_vehicles():
+    car = ('<ellipse cx="180" cy="138" rx="170" ry="5" fill="#000" opacity=".12"/>'
+           '<path d="M12 112V88Q14 72 40 68L92 62Q130 22 175 20H225Q262 24 290 62L330 70Q350 76 350 96V112Q350 118 342 118H20Q12 118 12 112Z" fill="#fff" stroke="#b9bdca" stroke-width="2"/>'
+           '<path d="M108 62Q138 32 175 31H182V62ZM192 31H222Q250 34 272 62H192Z" fill="#33405f"/>'
+           f'<image href="{src(best(2.4))}" x="134" y="70" width="100" height="40"/>'
+           + ''.join(f'<circle cx="{c}" cy="118" r="26" fill="#fff"/><circle cx="{c}" cy="118" r="22" fill="#23252d"/><circle cx="{c}" cy="118" r="10" fill="#c9ccd4"/>' for c in (82, 282)))
+    body = (van(18, 48, 128, '#ffffff', 'colour', False) + cap(18, 103, T['van_light'], 100) + van(151, 48, 128, DARK, 'reversed', True) + cap(151, 103, T['van_dark'], 100)
+            + f'<svg class="abs" style="left:150mm;top:122mm;width:129mm;height:54mm" viewBox="0 0 360 150">{car}</svg>' + cap(150, 180, T['car'], 60)
+            + txt(18, 126, 118, '<br>'.join('• ' + r for r in content.get('vehicle_rules', [])), 9, GREY))
+    page('vehicles', body)
+
+
+def a_merch():
+    tee = f'<svg viewBox="0 0 300 320" style="width:100%;height:100%"><path d="M100 14Q150 48 200 14L282 56L258 118L226 104V308H74V104L42 118L18 56Z" fill="{DARK}"/></svg>'
+    tote = '<svg viewBox="0 0 240 320" style="width:100%;height:100%"><path d="M72 102V54Q72 14 120 14Q168 14 168 54V102" fill="none" stroke="#c9bfa8" stroke-width="13"/><rect x="18" y="92" width="204" height="220" rx="4" fill="#e9e1cf"/></svg>'
+    mug = f'<svg viewBox="0 0 200 200" style="width:100%;height:100%"><path d="M150 55Q192 55 192 95Q192 138 148 138" fill="none" stroke="{PRIMARY}" stroke-width="15"/><path d="M20 22H152V172Q152 188 136 188H36Q20 188 20 172Z" fill="{PRIMARY}"/></svg>'
+    body = (box(18, 46, 84, 90, tee) + place(60, 70, 17, 16, SYM, 'reversed') + cap(18, 140, T['tee'], 84)
+            + box(108, 46, 68, 90, tote) + place(122, 80, 40, 40, None) + cap(108, 140, T['tote'], 68)
+            + box(182, 58, 48, 48, mug) + place(190, 71, 25, 24, SYM, 'white') + cap(182, 110, T['mug'], 48)
+            + paper(236, 56, 43, 78, place(5, 8, 33, 16, None) + box(8, 28, 27, 30, '', f'background:{TINT}') + txt(5, 62, 35, f'<b>{T["person"]}</b><br>{T["role"]}', 7)) + cap(236, 137, T['badge'], 43)
+            + paper(18, 150, 56, 40, box(0, 0, 4, 40, '', f'background:{PRIMARY}') + place(30, 15, 20, 20, SYM, 'reversed'), DARK) + cap(78, 184, T['notebook'], 30))
+    for i, (bg, v) in enumerate([(DARK, 'reversed'), ('#ffffff', 'colour'), (PRIMARY, 'white')]):
+        body += box(120 + i * 30, 156, 25, 25, place(5, 5, 15, 15, SYM, v), f'background:{bg};border-radius:50%;border:.25mm solid {LINE}')
+    body += cap(120, 184, T['stickers'], 80)
+    page('merch', body, bg=TINT)
+
+
+def a_packaging():
+    carton = (f'<svg viewBox="0 0 300 260" style="width:100%;height:100%"><path d="M20 80L190 80V240H20Z" fill="{DARK}"/><path d="M20 80L90 35H270L190 80Z" fill="{PRIMARY}"/>'
+              f'<path d="M190 80L270 35V195L190 240Z" fill="{DARK}" style="filter:brightness(.72)"/></svg>')
+    bag = '<svg viewBox="0 0 200 260" style="width:100%;height:100%"><path d="M65 60V35Q100 5 135 35V60" fill="none" stroke="#a98d63" stroke-width="7"/><path d="M25 55H175L185 250H15Z" fill="#cfb288"/></svg>'
+    label = place(12, 12, 46, 30, None) + txt(5, 50, 60, TAG, 9, extra='text-align:center') + txt(5, 62, 60, WEB, 6, GREY, extra='text-align:center')
+    body = (box(18, 52, 120, 104, carton) + place(30, 96, 54, 40, None, 'reversed') + cap(18, 162, T['box'], 100)
+            + box(142, 52, 66, 104, bag) + place(157, 95, 36, 36, None, 'mono') + cap(142, 162, T['bag'], 60)
+            + paper(213, 60, 66, 76, label) + cap(213, 140, T['label'], 60))
+    page('packaging', body, bg=TINT)
+
+
+def p_handover():
+    tree = f"""logo/svg/   {len(man['layouts'])} × 5 · master
+logo/pdf/   print
+logo/png/   512 / 2048 px
+logo/icons/ app icons, favicon
+templates/  email-signature.html"""
+    body = box(18, 48, 135, 55, f'<pre style="font:10pt/1.9 monospace;margin:0">{tree}</pre>', f'background:{TINT};padding:6mm;border-radius:2mm')
+    body += txt(165, 48, 114, f"{cfg['slug']}-<b>layout</b>-<b>colour</b><br><br>layout: {', '.join(man['layouts'])}<br>colour: {', '.join(man['variants'])}", 10, GREY)
+    pts = content.get('open_points', []) + [T['cmyk_note']]
+    body += box(18, 112, 261, 78, f'<b style="font:700 12pt {HF}">{T["open_h"]}</b><ol style="font:9pt/1.55 {BF};margin:3mm 0 0;padding-left:5mm">' + ''.join(f'<li>{p}</li>' for p in pts) + '</ol>', f'border:.4mm solid {ACCENT};border-radius:2mm;padding:4mm 6mm')
+    page('handover', body, '')
+
+
+p_cover()
+for fn in (p_idea, p_primary, p_construction, p_space, p_variants, p_colourv, p_misuse, p_palette, p_type, p_graphic, p_photo):
+    fn()
+APP_FNS = {n[2:]: f for n, f in list(globals().items()) if n.startswith('a_')}
+for a in APPS:
+    if a not in APP_FNS:
+        die(f'unknown application {a!r}; choose from {sorted(APP_FNS)} or use custom_pages')
+    APP_FNS[a]()
+for custom in cfg.get('custom_pages', []):
+    title = custom['title']
+    T['t_' + custom['key']] = title
+    page(custom['key'], rel(cfg, custom['file']).read_text(), custom.get('lead', ''))
+p_handover()
+
+# contents page goes second, so every later folio shifts by one
+# long guides need tighter rows to stay on one page
+pad = max(.8, min(3, (142 / -(-len(toc) // 2) - 5.8) / 2))
+rows = ''.join(f'<div class="toc" style="padding:{pad:.2f}mm 0"><span>{t}</span><span>{n + 1:02d}</span></div>' for t, n in toc)
+body = txt(18, 17, 100, T['contents'], 25, weight=700, font=HF) + box(18, 45, 261, 145, rows, 'columns:2;column-gap:20mm')
+pages.insert(1, f'<section class="page" data-key="contents">{body}</section>')
+for i, p in enumerate(pages):
+    head, sep, tail = p.rpartition('<div class="abs folio">')
+    if sep:
+        pages[i] = head + sep + tail.rsplit('<span>', 1)[0] + f'<span>{i + 1:02d}</span></div></section>'
+
+CSS = f"""{FONT_CSS}
+@page{{size:297mm 210mm;margin:0}}
+*{{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+body{{margin:0;font-family:{BF},sans-serif;color:{DARK}}}
+.page{{width:297mm;height:210mm;position:relative;overflow:hidden;break-after:page}}
+.abs{{position:absolute}} img{{display:inline-block;vertical-align:middle}}
+h2{{font:700 25pt/1.1 {HF};margin:0;width:135mm}} p{{margin:0;font-size:9.5pt;line-height:1.55;color:{GREY}}}
+.cap{{font-size:8pt;line-height:1.4;color:{GREY}}} .cap b{{color:{DARK}}}
+.folio{{left:18mm;right:18mm;bottom:5mm;display:flex;justify-content:space-between;font-size:6.5pt;color:#9a9ca8}}
+.toc{{display:flex;justify-content:space-between;border-bottom:.3mm solid {LINE};padding:3mm 0;font-size:12.5pt;line-height:1.2;break-inside:avoid}}
+table{{border-collapse:collapse;font-size:6.5pt}} td{{padding:2.2mm 1mm;border-bottom:.2mm solid {LINE}}} td+td{{text-align:right}}
+"""
+doc = (f'<!doctype html><html lang="{cfg.get("language", "en")}"><head><meta charset="utf-8"><title>{NAME} — {T["guidelines"]}</title>'
+       f'{FONT_LINKS}<style>{CSS}</style></head><body>{"".join(pages)}</body></html>')
+(OUT / 'guide.html').write_text(doc)
+
+tpl = OUT / 'templates'
+tpl.mkdir(exist_ok=True)
+shutil.copy(OUT / 'logo/png' / f"{cfg['slug']}-{SYM}-colour-512w.png", tpl / 'signature-logo.png')
+w = round(min(72, 64 * man['layouts'][SYM]['aspect']))
+(tpl / 'email-signature.html').write_text(
+    f'<!-- Replace placeholders. For real use host signature-logo.png and put its https URL in src. -->\n'
+    f'<table cellpadding="0" cellspacing="0" border="0" style="font-family:Arial,Helvetica,sans-serif;color:{GREY};font-size:12px;line-height:18px"><tr>\n'
+    f'<td style="padding-right:16px;border-right:2px solid {LINE}"><img src="signature-logo.png" width="{w}" alt="{NAME}" style="display:block"></td>\n'
+    f'<td style="padding-left:16px"><div style="font-size:15px;font-weight:bold;color:{DARK}">{T["person"]}</div><div>{T["role"]} · {NAME}</div>'
+    f'<div>+00 000 000 000 · name@{WEB}</div><div><a href="https://{WEB}" style="color:{PRIMARY}">{WEB}</a></div></td></tr></table>\n')
+print(len(pages), 'pages ->', OUT / 'guide.html')
