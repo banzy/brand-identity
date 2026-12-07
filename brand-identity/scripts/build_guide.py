@@ -664,6 +664,53 @@ def a_packaging():
     page('packaging', body, bg=TINT)
 
 
+def a_menu():
+    """A restaurant's printed table: menu cover and inside, coasters, bill folder, table card. Sample dishes only."""
+    cover = place(10, 14, 60, 26, None, 'reversed') + graphic(5, 56, 70, 40, True, .9) + txt(5, 104, 70, TAG or WEB, 7, text_on(DARK), extra='text-align:center')
+
+    def row(a, b):
+        return f'<div style="display:flex;justify-content:space-between;gap:3mm"><span>{a}</span><span>{b}</span></div>'
+    inside = place(24, 7, 32, 10, None, pos='center')
+    y = 24
+    for key in ('menu_starters', 'menu_mains', 'menu_desserts'):
+        dishes = ''.join(row(f'<b>{T["dish"]}</b>', '00') + f'<div style="color:{GREY};font-size:5.5pt;margin-bottom:1.6mm">{T["dish_note"]}</div>' for _ in range(2))
+        inside += txt(8, y, 64, f'<div style="font:700 6.5pt {HF};letter-spacing:.08em;text-transform:uppercase;color:{ACCENT};margin-bottom:1.5mm">{T[key]}</div>{dishes}', 6.5)
+        y += 28
+    coaster = lambda x, bg, v: box(x, 46, 40, 40, place(9, 9, 22, 22, SYM, v), f'background:{bg};border-radius:50%;border:.25mm solid {LINE};overflow:hidden')
+    folder = paper(190, 104, 56, 42, place(8, 8, 40, 14, None, 'reversed', 'left top') + txt(8, 30, 40, WEB, 6, text_on(DARK)), DARK)
+    table_no = paper(252, 104, 27, 42, txt(0, 8, 27, '00', 26, PRIMARY, 700, HF, 'text-align:center') + place(6, 30, 15, 8, None, pos='center'))
+    body = (paper(18, 46, 80, 115, cover, DARK) + cap(18, 164, T['menu_cover'], 80)
+            + paper(104, 46, 80, 115, inside) + cap(104, 164, T['menu_inside'], 80)
+            + coaster(190, DARK, 'reversed') + coaster(236, '#fff', 'colour') + cap(190, 89, T['coaster'], 86)
+            + folder + cap(190, 149, T['bill_folder'], 56) + table_no + cap(252, 149, T['table_card'], 27))
+    page('menu', body, bg=TINT)
+
+
+def a_uniform():
+    """Front-of-house and kitchen wear. Prints are drawn at their real size (1 mm = 9.76 mm of cloth), small on purpose."""
+    REAL, K = 9.76, 5                                   # an apron drawn 92 mm tall stands for about 900 mm of cloth
+    asp = man['layouts'][SYM]['aspect']
+    cm = min(9.0, 8.0 * asp) if asp < 1.2 else 9.0
+    lw = cm * 10 / REAL if asp >= 1.2 else 80 * asp / REAL
+    lh = lw / asp
+    apron = f'<svg viewBox="0 0 240 340" style="width:100%;height:100%"><path d="M82 8Q120 34 158 8L168 98H204L212 332H28L36 98H72Z" fill="{DARK}"/></svg>'
+    jacket = (f'<svg viewBox="0 0 250 330" style="width:100%;height:100%"><path d="M92 10Q125 34 158 10L228 38L250 196L212 202L202 122V322H48V122L38 202L0 196L22 38Z" fill="#fff" stroke="{LINE}" stroke-width="3"/>'
+              f'<path d="M125 34V322" stroke="{LINE}" stroke-width="3"/></svg>')
+    hat = (f'<svg viewBox="0 0 280 160" style="width:100%;height:100%"><path d="M30 120Q30 14 130 14Q230 14 230 120Z" fill="{DARK}"/>'
+           f'<path d="M30 118H268Q268 144 206 144H30Z" fill="{DARK}" style="filter:brightness(.8)"/></svg>')
+    note = T['print_real_wide'].format(cm=f'{cm:g}') if asp >= 1.2 else T['print_real_tall'].format(cm='8')
+    mw, mh = 14, 10
+    close = (box(172, 96, mw * K, mh * K, place(mw * K / 2 - lw * K / 2, mh * K / 2 - lh * K / 2, lw * K, lh * K, SYM, 'reversed'),
+                 f'background:{DARK};overflow:hidden;border-radius:1.5mm') + cap(172, 148, T['apron_close'], mw * K))
+    ax, ay = 18 + 65 / 2, 46 + 92 * .17                 # a bib print is centred on the bib
+    jx, jy = 92 + 70 / 2 + 100 / REAL, 46 + 92 * .26    # wearer's left chest: 10 cm off the centre line, so the viewer's right
+    body = (box(18, 46, 65, 92, apron) + place(ax - lw / 2, ay - lh / 2, lw, lh, SYM, 'reversed') + cap(18, 142, T['apron'] + ' · ' + note, 65)
+            + box(92, 46, 70, 92, jacket) + place(jx - lw / 2, jy - lh / 2, lw, lh, SYM) + cap(92, 142, T['chef_jacket'], 70)
+            + box(172, 46, 56, 32, hat) + place(172 + 56 * .46 - lw * .65, 46 + 32 * .42 - lh * .65, lw * 1.3, lh * 1.3, SYM, 'reversed') + cap(172, 80, T['hat'], 56)
+            + paper(236, 46, 43, 24, place(4, 4, 10, 10, SYM) + txt(17, 5, 24, f'<b>{T["person"]}</b><br>{T["role"]}', 6)) + cap(236, 72, T['name_badge'], 43)
+            + close + txt(18, 168, 245, T['uniform_rule'], 8.5, GREY))
+    page('uniform', body, bg=TINT)
+
 # ---- strategy, voice and contrast (each opt-in through brand.json) ----------------------------------------------
 def proposal(key):
     """A small tag under the title while the user has not approved what the page says."""

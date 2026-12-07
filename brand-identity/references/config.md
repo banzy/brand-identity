@@ -58,7 +58,7 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
             "examples": [{"label": "Error", "on": "", "off": ""}],   // up to 3
             "elevator": "", "boilerplate": "", "approved": false},
   "digital": {"roles": [{"role": "on-surface text", "hex": "#"}]},   // its presence adds the contrast page and <slug>.tokens.json
-  "custom_pages": [{"key": "menu", "title": "Menu", "lead": "", "file": "menu.html"}],
+  "custom_pages": [{"key": "poster", "title": "Poster", "lead": "", "file": "poster.html"}],   // for pages with no built-in template; do not reuse a built-in key such as menu or uniform
 
   "strings": "strings.es.json",    // required for any non-English guide: translate every key of assets/strings.en.json
   "content": {

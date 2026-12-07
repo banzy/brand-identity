@@ -1,7 +1,8 @@
 # Which applications, and standard sizes
 
 Built-in values for `applications`: stationery, envelopes, documents, email, social, app, signage,
-vehicles, merch, packaging.
+vehicles, merch, packaging, and for restaurants and cafes `menu` (menu cover and inside, coasters, bill folder,
+table card) and `uniform` (apron, chef jacket, cap, name badge, prints at real size).
 
 **Three tiers.** The skill reasons from what the business does; it does not run a lookup.
 
@@ -28,8 +29,8 @@ sign, eat from, drive, or see from the street.
 | Association, culture, events | poster, programme, tickets, lanyard and badge | roll-up, merch tote, membership card |
 | Software, SaaS | slide template, help-centre or docs header, social cards, stickers | conference stand, swag (hoodie, notebook), changelog and release template |
 
-Sector pages have no built-in template unless the guide script has an `a_<name>` function for them. Until one
-exists, write the page as a `custom_pages` entry from the brand's own colours, type and graphic element, and check
+Only `menu` and `uniform` (restaurants, cafes, hotels) have a built-in template so far. For any other sector
+page, which has no `a_<name>` function in the guide script yet, write the page as a `custom_pages` entry from the brand's own colours, type and graphic element, and check
 it like any other page. Do not stretch a template made for another application to fit.
 
 ## Sizes
