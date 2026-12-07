@@ -3,18 +3,34 @@
 Built-in values for `applications`: stationery, envelopes, documents, email, social, app, signage,
 vehicles, merch, packaging.
 
-**Default: all of them, vehicles included.** A software studio still has a car, a van or a stand one day, and an
-omitted page is a gap the client notices later. The table only says where to put the emphasis and what to mention
-in the report; it never removes a page. Remove an application only when the client says so.
+**Three tiers.** The skill reasons from what the business does; it does not run a lookup.
 
-| Business | Matters most | Mention as lower priority |
+1. **Universal core: the built-in set above, vehicles included.** A software studio still has a car, a van or a
+   stand one day, and an omitted page is a gap the client notices later. Sector never removes a page from it.
+   Remove an application only when the client says so.
+2. **Sector core: pages this kind of business obviously needs, added by default and never asked about** ("do you
+   want a menu?" to a restaurant is a wasted question). They go in `applications` / `custom_pages` and the client
+   sees them, with the reason, in the plan (step 2). They are removed only if the client drops them.
+3. **Proposed extensions: pages that fit but are not obvious.** Listed in `proposed_extensions` with a one-line
+   reason each, off by default. The client opts in with one answer; do not ask about each.
+
+Decide each item by reading this business, not the sector label: a restaurant with a food truck gets vehicles
+stressed and a food-truck hatch as an extension; a clinic with a pharmacy gets labels. The table is where to
+start. When the sector is not here, reason by who touches the brand and on what: what people wear, hold, read,
+sign, eat from, drive, or see from the street.
+
+| Business | Sector core (added by default) | Proposed extensions |
 |---|---|---|
-| Software, SaaS | documents, email, social, app, merch | vehicles, packaging |
-| Shop, bakery, food | packaging, signage, social, merch, stationery | app |
-| Restaurant, hotel | signage, merch, social, custom: menu, key card | vehicles |
-| Trades, construction, logistics | vehicles, signage, merch (workwear), documents | app, packaging |
-| Professional practice, clinic | stationery, envelopes, documents, email, signage | packaging, vehicles |
-| Association, culture | social, stationery, signage, merch, custom: poster | app |
+| Restaurant, cafe, hotel | menu, uniforms and aprons, table items (coaster, sugar packet, bill folder), key card (hotel) | takeaway bag and box, loyalty card, gift voucher, food-truck hatch, trade-show stand |
+| Shop, bakery, food producer | packaging (bag, box, label), stickers, shelf and price tags, window vinyl | loyalty card, tissue paper and ribbon, market-stall banner, delivery van |
+| Trades, construction, logistics | workwear and hi-vis, hard hat, equipment decals, site hoarding | quote and invoice pack, tool stickers, pull-up for site offices |
+| Clinic, practice, professional services | uniforms or name badge, appointment card, report or letter template, waiting-room signage | prescription or form pad, patient leaflet, room door signs |
+| Association, culture, events | poster, programme, tickets, lanyard and badge | roll-up, merch tote, membership card |
+| Software, SaaS | slide template, help-centre or docs header, social cards, stickers | conference stand, swag (hoodie, notebook), changelog and release template |
+
+Sector pages have no built-in template unless the guide script has an `a_<name>` function for them. Until one
+exists, write the page as a `custom_pages` entry from the brand's own colours, type and graphic element, and check
+it like any other page. Do not stretch a template made for another application to fit.
 
 ## Sizes
 Business card 85×55 mm (EU), 89×51 mm (US), bleed 3 mm · Letterhead A4 210×297 or Letter 216×279 ·
