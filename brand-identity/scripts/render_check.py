@@ -51,9 +51,12 @@ def srgb(path):
     return out
 
 
-if shutil.which('swift'):
-    code = CHECK / 'pages.swift'
-    code.write_text('''import PDFKit
+def render_pages():
+    """One PNG per PDF page, 900 px wide: PDFKit through swift on macOS, else poppler's pdftoppm (Linux)."""
+    # the platform is checked too: swift also exists on Linux, where it has no PDFKit
+    if sys.platform == 'darwin' and shutil.which('swift'):
+        code = CHECK / 'pages.swift'
+        code.write_text('''import PDFKit
 import AppKit
 let a = CommandLine.arguments
 let d = PDFDocument(url: URL(fileURLWithPath: a[1]))!
@@ -63,8 +66,18 @@ for i in 0..<d.pageCount {
   try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: a[2] + String(format: "/page-%02d.png", i + 1)))
 }
 ''')
-    subprocess.run(['swift', code, pdf, CHECK], check=True, timeout=240)
-    files = sorted(CHECK.glob('page-*.png'))
+        subprocess.run(['swift', code, pdf, CHECK], check=True, timeout=240)
+    elif shutil.which('pdftoppm'):
+        subprocess.run(['pdftoppm', '-png', '-scale-to', '900', pdf, CHECK / 'page'], check=True, timeout=240)
+        for f in CHECK.glob('page-*.png'):   # pdftoppm pads to the page count; keep the same names as above
+            f.rename(CHECK / f"page-{int(f.stem.split('-')[1]):02d}.png")
+    else:
+        return []
+    return sorted(CHECK.glob('page-*.png'))
+
+
+files = render_pages()
+if files:
     for s in range(0, len(files), 6):
         tiles = [srgb(f) for f in files[s:s + 6]]
         w, h = tiles[0].size
@@ -74,7 +87,7 @@ for i in 0..<d.pageCount {
         sheet.save(CHECK / f'sheet-{s // 6 + 1}.png')
     print('pages rendered:', len(files), '-> look at every', CHECK / 'sheet-*.png')
 else:
-    print('swift not found: open the PDF and inspect every page yourself')
+    print('no page renderer (swift on macOS, or pdftoppm from poppler-utils): open the PDF and inspect every page yourself')
 print('PDF:', pdf)
 print('layout issues:', len(issues))
 for i in issues:

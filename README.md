@@ -53,7 +53,7 @@ before handing over.
 - Python 3 with Pillow
 - `rsvg-convert` (`brew install librsvg`)
 - Google Chrome or Chromium (set `CHROME=/path` if it is not found)
-- macOS `swift`, to render the PDF pages for review (optional)
+- to render the PDF pages for review (optional): `swift` on macOS, or `pdftoppm` on Linux (`apt install poppler-utils`)
 - fontTools, only when a name has to be typeset beside a symbol
 - A vector logo. For a JPG or PNG, a vectorising skill such as
   [vector-reconstruction](https://github.com/banzy/vectorizer) is needed first (not included here)

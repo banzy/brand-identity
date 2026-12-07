@@ -96,5 +96,6 @@ Give the PDF and the folder. The handover page carries version, date and owner (
 needs approval, what is an estimate, and what was not tested (print proof, email clients, trademark search).
 
 ## Requirements
-Python 3 with Pillow, `rsvg-convert`, Chrome or Chromium; `swift` (macOS) to render the real PDF pages.
+Python 3 with Pillow, `rsvg-convert`, Chrome or Chromium; to render the real PDF pages for review, `swift` on macOS or
+`pdftoppm` (`poppler-utils`) on Linux.
 fontTools only for `typeset_wordmark` (use a virtual environment).
