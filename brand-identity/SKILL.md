@@ -67,9 +67,14 @@ differ from the logo file's, report it; do not silently pick one.
 
 ### 2. Interview, briefly
 Ask only what you cannot find, in one round: what the business does and for whom; three words for its
-character; colours or fonts that must stay; **language of the guide**; which applications matter
-(**the full set is the default: stationery, envelopes, documents, email, social, signage, vehicles, merchandise, plus the app icon and the website; never trim it by sector or leave an application out of the question**. Offer every one, pre-selected, and remove only what the client explicitly drops; `references/applications.md` says where each matters more); photos they own; web address and tagline; and, for the website, the services, opening hours and contact details (read them from their current site first).
+character; colours or fonts that must stay; **language of the guide**; **which applications**: do not ask for a list. The universal set is the default (stationery, envelopes, documents, email, social, signage, vehicles, merchandise, plus the app icon and the website); never trim it by sector. From what the business does, work out its **sector core** (pages it obviously needs, such as a menu and uniforms for a restaurant) and a few **proposed extensions**, using `references/applications.md`; photos they own; web address and tagline; and, for the website, the services, opening hours and contact details (read them from their current site first).
 Mockups are flat vector by default; photo-style mockups only if asked.
+
+**Show the application plan before any building, in one message** (the user answers once): the universal set; the
+sector core you added and why, one line each; and the proposed extensions, off by default, one line each. Say the
+sector core is included unless they drop something, and that extensions need a yes. Record the result in
+`applications`, `custom_pages` and `proposed_extensions` (the ones not taken, so the report can offer them later).
+Reason from this client, not the sector label.
 
 **Close the round with one optional, open question, before any work starts: "Any extra directives I should
 follow?"** Give a few examples so it is easy to answer or skip: colours or styles to avoid, brands to resemble or
