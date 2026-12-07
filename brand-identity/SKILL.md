@@ -1,6 +1,6 @@
 ---
 name: brand-identity
-description: Act as a senior graphic designer and turn any logo into a complete brand identity - a brand guidelines PDF of 13+ A4 landscape pages (construction, clear space, variants, monochrome, colour, typography, graphic element, stationery, documents, email, social, app, signage, vehicles, merchandise, packaging) plus a logo file package (SVG, PDF, PNG, app icons, favicon, email signature) and a one-page static website proposal, all in one run. Use whenever the user has a logo and wants a brand book, brand guidelines, brand manual, identity system, logo variants, mockups or applications of a logo, or says things like "do the branding for this logo", "manual de identidad", "imagen corporativa" or "manual de marca", even if they only name a few of these pieces. Not for inventing a new logo, and not for only vectorising one.
+description: Act as a senior graphic designer and turn any logo into a complete brand identity - a brand guidelines PDF of 13+ A4 landscape pages (construction, clear space, variants, monochrome, colour, typography, graphic element, stationery, documents, email, social, app, signage, vehicles, merchandise, packaging) plus a logo file package (SVG, PDF, PNG, app icons, favicon, email signature) and a one-page static website proposal, all in one run. Use whenever the user has a logo and wants a brand book, brand guidelines, brand manual, identity system, logo variants, mockups or applications of a logo, or says things like "do the branding for this logo", "manual de identidad", "imagen corporativa" or "manual de marca", even if they only name a few of these pieces. Starts from an SVG, or from a JPG, PNG or other image that it first rebuilds as a clean SVG (vectorising), and can stop after the vector when that is all the user wants ("vectorise this logo"). Not for inventing a new logo.
 ---
 
 # Brand identity from a logo
@@ -20,11 +20,38 @@ even where the logo is small or absent. Nothing from an earlier brand carries ov
 - **Be honest about colour**: CMYK from screen colours and Pantone matches are estimates to be proofed.
 - Ask before downloading anything (fonts, libraries, photos). Say what, from where and how big.
 
+## Start here: what the user has and what they want
+
+One skill, two stages. **Vectorise** (`vectorize/WORKFLOW.md`) turns an image into a clean, editable SVG; **brand**
+(steps 1 to 6 below) builds the identity from that SVG. Pick the route from the input and the request, and
+ask in one line only when it is truly unclear:
+
+| The user gives | Asks for | Do |
+|---|---|---|
+| SVG | a brand identity | Skip step 0, start at step 1. |
+| JPG, PNG, WebP or other image | a brand identity | Step 0, get the vector approved, then steps 1 to 6. |
+| JPG, PNG, WebP or other image | only the vector ("vectorise", "clean up this logo") | Step 0, deliver the SVG, stop. Offer the brand identity in one line. |
+| SVG that is messy (traced, fake knock-outs, stacked duplicates, embedded bitmap) | a brand identity | Step 0 in its SVG route first, then step 1. `inspect_logo.py` warns about `<text>`, `<image>` and `<use>`; for stacked duplicates, fake knock-outs and hidden shapes run `vectorize/scripts/inspect_svg.py` on the file. |
+| PDF or AI | either | Ask for an SVG export or a PNG. |
+
+If the request does not say, and an image (not an SVG) is attached, ask once: "Do you want just the vector, or the
+full brand identity after it?" Treat "do the branding" as the full route.
+
+### 0. Vectorise (only when the input is not a clean SVG)
+Read `vectorize/WORKFLOW.md` and follow it; its helpers are in `vectorize/scripts/` and run from the `vectorize/`
+folder (`<skill>/vectorize`). Rules for using it here:
+- Work in the brand's folder (`<brand>-brand/work/vector/`), not the user's folders. Only the approved SVG moves on.
+- Skip its download page and "short reply with a link" (its step 9). Save the result as `<brand>-brand/logo.svg`,
+  show a render of it beside the original, and say plainly what you rebuilt, retyped or reinterpreted.
+- **The user approves the vector before anything is built on it.** It becomes the logo of record, so a change
+  after approval is a new proposal. Once approved, treat it as an original: never redraw it again (see the rules above).
+- In vectorise-only mode, deliver as `vectorize/WORKFLOW.md` step 9 says (link or file) and end there.
+
 ## Workflow
 
 ### 1. Study the logo
 Work in a new folder outside any code repository unless the user names one (e.g. `<brand>-brand/`).
-JPG or PNG input: first rebuild it as SVG with the `vector-reconstruction` skill and have the user approve it.
+JPG or PNG input: do step 0 first (rebuild it as SVG, user approves it). Then continue here with that SVG.
 PDF/AI input: ask for an SVG export.
 
     python3 <skill>/scripts/inspect_logo.py logo.svg work/inspect
@@ -99,3 +126,5 @@ needs approval, what is an estimate, and what was not tested (print proof, email
 Python 3 with Pillow, `rsvg-convert`, Chrome or Chromium; to render the real PDF pages for review, `swift` on macOS or
 `pdftoppm` (`poppler-utils`) on Linux.
 fontTools only for `typeset_wordmark` (use a virtual environment).
+Vectorising (step 0) also needs numpy for curve fitting and image restoring, plus fontTools and uharfbuzz for
+re-setting lettering, and an SVG renderer (`rsvg-convert` is already required). Ask before installing any of them.

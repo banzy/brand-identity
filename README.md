@@ -1,9 +1,15 @@
 # Brand Identity
 
-An AI skill that works as a senior graphic designer: give it a logo (SVG is best) and it builds a
+An AI skill that works as a senior graphic designer: give it a logo (an SVG, or a JPG or PNG it vectorises first) and it builds a
 brand identity, as a **guidelines PDF** (A4 landscape, 13 core pages plus applications: stationery,
 documents, email, social, app, signage, vehicles, merchandise, packaging) and a **logo file package**
 (SVG, PDF, PNG, app icons, favicon, email signature).
+
+**Start from an image or from a vector.** Attach a PNG or JPG and the skill first rebuilds it as a clean, editable
+SVG (the former [vectorizer](https://github.com/banzy/vectorizer), now built in): it measures how much real detail
+the image holds, traces it, removes debris, recovers true circles and curves, and re-sets the lettering. You approve
+the vector before anything is built on it. Attach an SVG and it goes straight to the identity. Or ask for only the
+vector ("vectorise this logo") and it stops there.
 
 **It derives, it does not decorate.** The unit, colours, type, graphic element and tone come from what
 your logo is made of, so applications look related even where the logo is small or absent. It never
@@ -55,8 +61,8 @@ before handing over.
 - Google Chrome or Chromium (set `CHROME=/path` if it is not found)
 - to render the PDF pages for review (optional): `swift` on macOS, or `pdftoppm` on Linux (`apt install poppler-utils`)
 - fontTools, only when a name has to be typeset beside a symbol
-- A vector logo. For a JPG or PNG, a vectorising skill such as
-  [vector-reconstruction](https://github.com/banzy/vectorizer) is needed first (not included here)
+- to vectorise an image: numpy, plus fontTools and uharfbuzz to re-set lettering (`pip install numpy fonttools uharfbuzz`)
+- A logo as SVG, or as JPG, PNG or another image (vectorised in step 0)
 
 ## Layout
 
@@ -67,6 +73,9 @@ before handing over.
                       strategy, voice, digital (contrast, tokens), imagery and website guides
       scripts/        logo inspection, path splitting, logo package, one-page website, guide builder,
                       vehicle drawings, design tokens, PDF check
+      vectorize/      step 0: WORKFLOW.md, its scripts/ (trace, fit curves, clean, compare, inspect) and
+                      references/ (design reconstruction, SVG input, production targets)
+    tests/            unit tests for the vectorise helpers (python3 -m unittest discover -s tests)
       assets/         the guide's fixed English text (translated per brand)
 
 ## Limits

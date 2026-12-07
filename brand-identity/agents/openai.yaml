@@ -1,4 +1,4 @@
 interface:
   display_name: "Brand Identity"
-  short_description: "Turn a logo into a brand identity: guidelines PDF and logo files"
-  default_prompt: "Use $brand-identity on this logo: study it, ask me what you cannot find, then build the brand guidelines PDF and the logo file package, and review every page before handing over."
+  short_description: "Vectorise a logo image if needed, then build its brand identity: guidelines PDF and logo files"
+  default_prompt: "Use $brand-identity on this logo (SVG, or an image to vectorise first, or vector only if I say so): study it, ask me what you cannot find, then build the brand guidelines PDF and the logo file package, and review every page before handing over."
