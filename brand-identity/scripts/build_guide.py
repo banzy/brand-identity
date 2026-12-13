@@ -592,15 +592,17 @@ def p_fleet():
         if kind == 'car':
             L = best(2.6)
             z = V.car_side('fc', '#fff')[1]
-            r = fit(L, (202, 90, 56, 21), .95)
+            r = fit(L, z['logo'], .95)
             live = limg(L, 'colour', r)
             art = V.car_side('fc', '#ffffff', live)[0]
         else:
             body_c, variant, ink, band = LIVERY['colour']
             z = V.truck_side('ft', body_c)[1]
             L = best(2.2)
-            r = fit(L, (50, 44, 350, 84), .9)
-            live = f'<rect x="14" y="146" width="448" height="18" fill="{band}"/>' + limg(L, variant, r) + vtext(232, 140, WEB, web_size(300, 24), ink)
+            r = fit(L, z['logo'], .9)
+            sx, sy, sw, sh = z['sill']
+            wx, wy, ww, ws = z['web']
+            live = f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="{band}"/>' + limg(L, variant, r) + vtext(wx, wy, WEB, web_size(ww, ws), ink)
             art = V.truck_side('ft', body_c, live)[0]
         body += vsvg(x, 52 + (57 - w * vbx[1] / vbx[0]) / 2 if kind == 'car' else 50, w, vbx, art) + cap(x, 110, label, w)
         x += w + 10
