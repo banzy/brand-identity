@@ -1,0 +1,753 @@
+#!/usr/bin/env python3
+"""Editable production templates from brand.json and the logo package: the files a client, designer or printer opens
+and changes, as opposed to the guide, which only shows them.
+
+Usage: build_templates.py brand.json          -> deliverables/templates/ (run after logo_package.py)
+
+Writes, for each application in brand.json:
+  print/   <piece>.svg  layered, live text, plain vector paths: the file to edit (Illustrator, Affinity, Inkscape, Figma)
+           <piece>.pdf  real size, 3 mm bleed, crop marks, fonts embedded, live text: the file for the printer
+  screen/  social and web images as .svg (to edit) and .png (to upload)
+  office/  letterhead and invoice (.docx), presentation (.pptx), when python-docx / python-pptx are installed
+  swatches/<slug>.ase   the palette for Adobe apps and Affinity; fonts/  the brand fonts when their licence allows it
+  README.txt            which file to use for what, and how to edit it
+Then checks every file (text is live, no bitmaps, renders) and writes checks/templates-*.png contact sheets."""
+import html, json, math, pathlib, re, shutil, struct, subprocess, sys, tempfile, os
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from common import load_config, rel, norm, cmyk, contrast, text_on, die
+try:
+    import editable as E
+except ImportError as e:   # fontTools missing
+    die(f'build_templates.py needs fontTools: python3 -m pip install fonttools ({e})')
+
+cfg = load_config(sys.argv[1] if len(sys.argv) > 1 else die(__doc__))
+if cfg.get('templates') is False:
+    print('templates: false in brand.json, nothing built')
+    sys.exit(0)
+SKILL = pathlib.Path(__file__).resolve().parent.parent
+OUT = cfg['_out']
+if not (OUT / 'logo/manifest.json').exists():
+    die('run logo_package.py first')
+man = json.loads((OUT / 'logo/manifest.json').read_text())
+T = json.loads((SKILL / 'assets/strings.en.json').read_text())
+if cfg.get('strings'):
+    T = {**T, **json.loads(rel(cfg, cfg['strings']).read_text())}
+CONTACT = cfg.get('contact', {})
+for key in ('address', 'legal'):
+    if CONTACT.get(key):
+        T[key] = CONTACT[key]
+C = cfg['colours']
+DARK, PRIMARY = norm(C['dark']), norm(C['primary'])
+ACCENT, TINT = norm(C.get('accent', PRIMARY)), norm(C.get('tint', '#f3f3f1'))
+WHITE, LINE = '#ffffff', '#dddee3'
+ROLES = {r['role']: norm(r['hex']) for r in cfg.get('digital', {}).get('roles', [])}
+GREY = ROLES.get('secondary text', '#5f6270')
+NAME, TAG = cfg['name'], cfg.get('tagline', '')
+WEB = cfg.get('web', 'example.com')
+PHONE = CONTACT.get('phone', '+00 000 000 000')
+EMAIL = CONTACT.get('email', f'name@{WEB}')
+APPS = cfg.get('applications', ['stationery', 'envelopes', 'documents', 'email', 'social', 'signage', 'vehicles', 'merch'])
+LOGO_USE = cfg.get('logo_use', 'lockup')      # 'symbol': the symbol alone wherever the full logo is not required
+SYM = 'symbol' if 'symbol' in man['layouts'] else 'primary'
+DST = OUT / 'templates'
+for sub in ('print', 'screen', 'office', 'swatches', 'fonts'):
+    shutil.rmtree(DST / sub, ignore_errors=True)
+    (DST / sub).mkdir(parents=True, exist_ok=True)
+
+
+# ---- fonts -------------------------------------------------------------------------------------------
+def font_files(role):
+    f = cfg['fonts'][role]
+    return {str(w): rel(cfg, p) for w, p in (f.get('files') or {}).items()}
+
+
+FONTS, FONT_CACHE = {}, {}
+for role in ('heading', 'body'):
+    files = font_files(role) or font_files('body' if role == 'heading' else 'heading')
+    FONTS[role] = files
+HAS_FONTS = bool(FONTS['heading'] or FONTS['body'])
+if not HAS_FONTS:
+    print('WARNING: brand.json lists no font files (fonts.<role>.files). The SVG and Office files still name the fonts, '
+          'but no PDF can be written without them. Download the fonts (ask first) and add their files.')
+
+
+def font(role, weight=400):
+    files = FONTS[role] or FONTS['body'] or FONTS['heading']
+    if not files:
+        return None
+    w = min(files, key=lambda k: abs(int(k) - weight))
+    path = files[w]
+    if path not in FONT_CACHE:
+        FONT_CACHE[path] = E.Font(str(path), cfg['fonts'][role]['family'], w)
+    return FONT_CACHE[path]
+
+
+_src = {}
+for _r in ('heading', 'body'):
+    _f = cfg['fonts'][_r]
+    _src.setdefault(_f['family'], f"{_f.get('source') or 'ask the designer for the official source'} ({_f.get('licence') or 'licence not stated'})")
+FONT_SOURCE = '; '.join(f'{k}: {v}' for k, v in _src.items())
+HEAD = lambda: font('heading', 700)
+BODY = lambda: font('body', 400)
+
+
+def text(p, x, top, lines, size, role='body', colour=None, align='left', leading=1.35, tracking=0, weight=None, layer='Text'):
+    """Text placed by the top of its first line, like a text box."""
+    w = weight or (700 if role == 'heading' else 400)
+    f = font(role, w)
+    if f is None:   # no font file: the SVG still names the font, so it sets correctly once the font is installed
+        from types import SimpleNamespace
+        f = SimpleNamespace(family=cfg['fonts'][role]['family'], weight=str(w), asc=.8)
+    mm = size / E.PT if p.unit == 'mm' else size
+    asc = f.asc
+    p.text(x, top + mm * asc, lines, size, f, colour or DARK, layer=layer, align=align, leading=leading, tracking=tracking)
+
+
+def fit_size(s, width, role, size, unit='mm'):
+    """The largest size up to `size` at which s fits in width."""
+    f = font(role, 700 if role == 'heading' else 400)
+    if not f:
+        return size
+    k = 1 / E.PT if unit == 'mm' else 1
+    return min(size, width / (f.adv(s) * k * 1.02))
+
+
+def wrap(s, width, role, size, unit='mm'):
+    f = font(role, 700 if role == 'heading' else 400)
+    k = (1 / E.PT if unit == 'mm' else 1) * size
+    out, cur = [], ''
+    for word in s.split():
+        trial = (cur + ' ' + word).strip()
+        if f and f.adv(trial) * k > width and cur:
+            out.append(cur)
+            cur = word
+        else:
+            cur = trial
+    return out + ([cur] if cur else [])
+
+
+# ---- logo and graphic -----------------------------------------------------------------------------------
+ART = {}
+
+
+def art(path):
+    path = str(path)
+    if path not in ART:
+        ART[path] = E.Art(path)
+    return ART[path]
+
+
+def best(aspect):
+    full = [k for k in man['layouts'] if k not in ('symbol', 'wordmark')] or list(man['layouts'])
+    return min(full, key=lambda k: abs(math.log(man['layouts'][k]['aspect'] / aspect)))
+
+
+def layout_for(mode, w, h):
+    if mode == 'symbol' or (mode == 'brand' and LOGO_USE == 'symbol'):
+        return SYM
+    return best(w / h)
+
+
+def logo(p, x, y, w, h, variant='colour', mode='brand', align='center'):
+    L = layout_for(mode, w, h)
+    parts = None
+    if L not in ('symbol', 'wordmark') and cfg.get('parts', {}).get('symbol') and cfg['parts'].get('wordmark'):
+        parts = {'symbol': cfg['parts']['symbol'], 'text': cfg['parts']['wordmark']}
+    return p.art(art(OUT / 'logo/svg' / f"{cfg['slug']}-{L}-{variant}.svg"), x, y, w, h, 'Logo', align, label='Logo', parts=parts)
+
+
+GRAPHIC = rel(cfg, cfg['graphic']['file']) if cfg.get('graphic') else None
+GRAPHIC_DARK = rel(cfg, cfg['graphic'].get('file_on_dark', cfg['graphic']['file'])) if GRAPHIC else None
+
+
+def graphic(p, x, y, w, h, dark=False, align='center'):
+    if GRAPHIC:
+        p.art(art(GRAPHIC_DARK if dark else GRAPHIC), x, y, w, h, 'Graphic', align, label='Graphic')
+
+
+# ---- the pieces ------------------------------------------------------------------------------------------
+PIECES = []   # (folder, Piece, what it is for)
+
+
+def piece(folder, name, w, h, use, unit='mm', bleed=3):
+    p = E.Piece(name, w, h, unit, bleed if unit == 'mm' else 0, f'{NAME} · {use}')
+    PIECES.append((folder, p, use))
+    return p
+
+
+def stationery():
+    p = piece('print', 'business-card-front', 85, 55, 'Business card, front · 85 × 55 mm')
+    p.rect(0, 0, 85, 55, DARK, bleed=True)
+    logo(p, 14, 12, 57, 28, 'reversed')
+    graphic(p, 55, 36, 28, 18, True)
+    p = piece('print', 'business-card-back', 85, 55, 'Business card, back · 85 × 55 mm')
+    p.rect(0, 0, 85, 55, WHITE, bleed=True)
+    logo(p, 64, 6, 15, 15, 'colour', 'symbol', 'right top')
+    text(p, 7, 7, T['person'], 11, 'heading')
+    text(p, 7, 13.5, T['role'], 7.5, colour=GREY)
+    text(p, 7, 33, [PHONE, EMAIL, WEB, T['address']], 7, colour=GREY)
+    p = piece('print', 'letterhead-a4', 210, 297, 'Letterhead A4 (pre-printed paper; write letters in office/letterhead.docx)')
+    p.rect(0, 0, 210, 297, WHITE, bleed=True)
+    logo(p, 24, 20, 72, 30, 'colour', 'lockup', 'left top')
+    text(p, 186, 22, [WEB, T['address']], 8, colour=GREY, align='right')
+    text(p, 24, 274, T['legal'], 7, colour=GREY)
+    graphic(p, 150, 244, 40, 38, False, 'right bottom')
+
+
+def envelopes():
+    p = piece('print', 'envelope-dl', 220, 110, 'DL envelope · 220 × 110 mm (check the window position with the envelope supplier)', bleed=0)
+    logo(p, 15, 13, 62, 26, 'colour', 'brand', 'left top')
+    text(p, 15, 45, T['address'], 7, colour=GREY)
+    graphic(p, 7, 70, 54, 34, False, 'left bottom')
+    p = piece('print', 'envelope-c5', 229, 162, 'C5 envelope · 229 × 162 mm')
+    p.rect(0, 0, 229, 162, PRIMARY, bleed=True)
+    logo(p, 85, 27, 59, 59, 'white', 'symbol')
+    p = piece('print', 'folder-cover', 220, 310, 'Presentation folder, front cover · 220 × 310 mm (ask the printer for the full die line)')
+    p.rect(0, 0, 220, 310, DARK, bleed=True)
+    logo(p, 27, 31, 139, 67, 'reversed', 'brand', 'left top')
+    graphic(p, 67, 123, 140, 112, True)
+    if TAG:
+        lines = wrap(TAG, 166, 'heading', 30)
+        text(p, 27, 246, lines, 30, 'heading', text_on(DARK), leading=1.15)
+    text(p, 27, 286, WEB, 14, colour=text_on(DARK))
+
+
+def documents():
+    p = piece('print', 'invoice-a4', 210, 297, 'Invoice A4 (for daily use edit office/invoice.docx)')
+    p.rect(0, 0, 210, 297, WHITE, bleed=True)
+    logo(p, 20, 18, 72, 30, 'colour', 'lockup', 'left top')
+    text(p, 190, 18, T['invoice'], 30, 'heading', align='right')
+    text(p, 20, 64, [T['client'], T['address']], 9, colour=GREY)
+    y = 104
+    for i, row in enumerate([(T['description'], T['qty'], T['amount'])] + [(f'{T["item"]} {n}', '1', '00.00') for n in (1, 2, 3)]):
+        role = 'heading' if i == 0 else 'body'
+        text(p, 20, y, row[0], 9, role)
+        text(p, 150, y, row[1], 9, role, align='right')
+        text(p, 190, y, row[2], 9, role, align='right')
+        p.line(20, y + 7, 190, y + 7, LINE, .3)
+        y += 13
+    p.rect(104, 172, 86, 18, TINT)
+    text(p, 184, 177.5, f'{T["total"]}   00.00', 11, 'heading', align='right')
+    text(p, 20, 274, T['legal'], 7, colour=GREY)
+
+
+def social():
+    px = lambda name, w, h, use: piece('screen', name, w, h, use, 'px')
+    p = px('social-post', 1080, 1080, 'Social post · 1080 × 1080 px')
+    p.rect(0, 0, 1080, 1080, PRIMARY)
+    logo(p, 98, 98, 262, 262, 'white', 'symbol', 'left top')
+    words = TAG or NAME
+    size = 92
+    lines = wrap(words, 884, 'heading', size, 'px')
+    text(p, 98, 1080 - 98 - size * 1.15 * len(lines), lines, size, 'heading', text_on(PRIMARY), leading=1.15)
+    p = px('profile-picture', 400, 400, 'Profile picture · 400 × 400 px (platforms crop it to a circle)')
+    p.rect(0, 0, 400, 400, PRIMARY)
+    logo(p, 90, 90, 220, 220, 'white', 'symbol')
+    p = px('cover-banner', 1584, 396, 'Cover banner · 1584 × 396 px (LinkedIn; keep text away from the left third on mobile)')
+    p.rect(0, 0, 1584, 396, DARK)
+    logo(p, 84, 72, 560, 170, 'reversed', 'brand', 'left center')
+    if TAG:
+        text(p, 84, 270, TAG, fit_size(TAG, 820, 'heading', 34, 'px'), 'heading', text_on(DARK))
+    graphic(p, 1060, 30, 470, 336, True, 'right center')
+    p = px('link-preview', 1200, 630, 'Link preview (Open Graph) · 1200 × 630 px')
+    p.rect(0, 0, 1200, 630, DARK)
+    logo(p, 80, 80, 520, 160, 'reversed', 'brand', 'left top')
+    words = TAG or NAME
+    lines = wrap(words, 560, 'heading', 52, 'px')
+    text(p, 80, 330, lines, 52, 'heading', text_on(DARK), leading=1.15)
+    text(p, 80, 540, WEB, 26, colour=text_on(DARK))
+    graphic(p, 700, 120, 420, 420, True)
+
+
+def signage():
+    p = piece('print', 'sign-fascia', 3000, 600, 'Shop or office fascia · 3000 × 600 mm (scale to the real sign; the sign maker confirms materials)', bleed=0)
+    p.rect(0, 0, 3000, 600, DARK)
+    logo(p, 640, 90, 1720, 420, 'reversed', 'lockup')
+    p = piece('print', 'sign-plaque', 300, 200, 'Door plaque · 300 × 200 mm', bleed=0)
+    p.rect(0, 0, 300, 200, TINT)
+    logo(p, 40, 36, 220, 104, 'mono', 'brand')
+    text(p, 150, 160, WEB, fit_size(WEB, 220, 'body', 22), align='center')
+    p = piece('print', 'sign-projecting', 600, 500, 'Projecting sign · 600 × 500 mm', bleed=0)
+    p.rect(0, 0, 600, 500, PRIMARY)
+    logo(p, 100, 90, 400, 320, 'white', 'symbol')
+    p = piece('print', 'sign-wayfinding', 400, 1000, 'Wayfinding panel · 400 × 1000 mm', bleed=0)
+    p.rect(0, 0, 400, 1000, DARK)
+    logo(p, 60, 60, 133, 133, 'reversed', 'symbol', 'left top')
+    for i, w in enumerate(T['wayfinding']):
+        y = 266 + i * 111
+        p.line(60, y, 340, y, text_on(DARK), 1.2)
+        text(p, 60, y + 26, w, 72, 'heading', text_on(DARK))
+
+
+def vehicles():
+    for body, variant, ink, label in (('light', 'colour', DARK, 'for light bodies'), ('dark', 'reversed', WHITE, 'for dark bodies')):
+        p = piece('print', f'van-door-decal-{body}', 1000, 900, f'Van sliding-door decal, {label} · 1000 × 900 mm, transparent: '
+                  'cut vinyl or printed film; scale to the vehicle template', bleed=0)
+        p.preview_bg = DARK if body == 'dark' else None
+        logo(p, 100, 60, 800, 560, variant, 'brand')
+        size = fit_size(WEB, 880, 'body', 240)
+        text(p, 500, 690, WEB, size, colour=ink, align='center')
+        p = piece('print', f'van-rear-decal-{body}', 1200, 400, f'Van rear decal, {label} · 1200 × 400 mm, transparent', bleed=0)
+        p.preview_bg = DARK if body == 'dark' else None
+        logo(p, 400, 30, 400, 230, variant, 'brand')
+        text(p, 600, 290, WEB, fit_size(WEB, 1000, 'body', 180), colour=ink, align='center')
+    p = piece('print', 'magnetic-sign', 600, 400, 'Magnetic door sign · 600 × 400 mm')
+    p.rect(0, 0, 600, 400, WHITE, bleed=True)
+    logo(p, 60, 50, 480, 220, 'colour', 'brand')
+    text(p, 300, 300, WEB, fit_size(WEB, 500, 'body', 90), align='center')
+
+
+def merch():
+    asp = man['layouts'][SYM]['aspect']
+    lw = 90 if asp >= 1.2 else 80 * asp
+    p = piece('print', 'tshirt-chest-print', lw, lw / asp, f'T-shirt left-chest print, {lw:g} mm wide, for dark shirts; transparent', bleed=0)
+    p.preview_bg = DARK
+    logo(p, 0, 0, lw, lw / asp, 'reversed', 'symbol')
+    p = piece('print', 'tote-bag-print', 280, 280, 'Tote bag print area · 280 × 280 mm, transparent', bleed=0)
+    logo(p, 20, 20, 240, 240, 'colour', 'brand')
+    p = piece('print', 'mug-wrap', 200, 85, 'Mug wrap · 200 × 85 mm print area', bleed=2)
+    p.rect(0, 0, 200, 85, PRIMARY, bleed=True)
+    logo(p, 62, 17, 76, 51, 'white', 'symbol')
+    p = piece('print', 'stickers', 210, 80, 'Stickers · three 60 mm circles; magenta lines are the cut (kiss-cut) path', bleed=0)
+    for i, (bg, v) in enumerate([(DARK, 'reversed'), (WHITE, 'colour'), (PRIMARY, 'white')]):
+        cx = 37 + i * 68
+        p.circle(cx, 40, 31.5, bg)           # 1.5 mm bleed past the cut
+        logo(p, cx - 18, 22, 36, 36, v, 'symbol')
+        p.circle(cx, 40, 30, None, 'Cut line', '#ff00ff', .25)
+    p = piece('print', 'id-badge', 54, 86, 'ID badge · 54 × 86 mm', bleed=2)
+    p.rect(0, 0, 54, 86, WHITE, bleed=True)
+    logo(p, 6, 7, 42, 16, 'colour', 'brand', 'left top')
+    p.rect(10, 28, 34, 38, TINT)
+    text(p, 6, 70, T['person'], 8, 'heading')
+    text(p, 6, 75, T['role'], 7, colour=GREY)
+    p = piece('print', 'notebook-cover', 148, 210, 'Notebook cover A5 · 148 × 210 mm')
+    p.rect(0, 0, 148, 210, DARK, bleed=True)
+    p.rect(0, 0, 10, 210, PRIMARY, bleed=True)
+    logo(p, 44, 80, 70, 50, 'reversed', 'symbol')
+
+
+def packaging():
+    p = piece('print', 'product-label', 70, 80, 'Product label · 70 × 80 mm (box and bag artwork need the converter\'s die line)')
+    p.rect(0, 0, 70, 80, WHITE, bleed=True)
+    logo(p, 12, 12, 46, 30, 'colour', 'brand')
+    if TAG:
+        text(p, 35, 50, wrap(TAG, 60, 'body', 9), 9, align='center')
+    text(p, 35, 66, WEB, 6, colour=GREY, align='center')
+
+
+BUILDERS = {'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
+            'signage': signage, 'vehicles': vehicles, 'merch': merch, 'packaging': packaging}
+for a in APPS:
+    if a in BUILDERS:
+        BUILDERS[a]()
+
+notes = []
+for folder, p, use in PIECES:
+    (DST / folder / f'{p.name}.svg').write_text(p.svg())
+    if HAS_FONTS:
+        (DST / folder / f'{p.name}.pdf').write_bytes(p.pdf())
+    notes += p.notes
+for f in FONT_CACHE.values():
+    if f.missing:
+        notes.append(f'{pathlib.Path(f.path).name} has no glyph for: {"".join(sorted(f.missing))}')
+
+
+# ---- swatches (Adobe Swatch Exchange: Illustrator, InDesign, Photoshop, Affinity) --------------------------
+def ase(groups):
+    def name(s):
+        s = s + '\0'
+        return struct.pack('>H', len(s)) + s.encode('utf-16-be')
+
+    blocks = []
+    for gname, swatches in groups:
+        blocks.append(struct.pack('>HI', 0xC001, len(name(gname))) + name(gname))
+        for sname, model, vals in swatches:
+            body = name(sname) + model.encode() + b''.join(struct.pack('>f', v) for v in vals) + struct.pack('>H', 0)
+            blocks.append(struct.pack('>HI', 1, len(body)) + body)
+        blocks.append(struct.pack('>HI', 0xC002, 0))
+    return b'ASEF' + struct.pack('>HHI', 1, 0, len(blocks)) + b''.join(blocks)
+
+
+pal = cfg.get('palette') or [{'name': k, 'hex': v} for k, v in C.items()]
+rgbs = [(s['name'], 'RGB ', [int(norm(s['hex'])[i:i + 2], 16) / 255 for i in (1, 3, 5)]) for s in pal]
+cmyks = [(s['name'] + ' (CMYK estimate)', 'CMYK', [v / 100 for v in cmyk(s['hex'])]) for s in pal]
+(DST / 'swatches' / f"{cfg['slug']}.ase").write_bytes(ase([(f'{NAME} RGB', rgbs), (f'{NAME} CMYK (estimate, proof before print)', cmyks)]))
+(DST / 'swatches' / f"{cfg['slug']}-colours.txt").write_text(''.join(
+    f"{s['name']}: HEX {norm(s['hex'])} · RGB {', '.join(str(int(norm(s['hex'])[i:i + 2], 16)) for i in (1, 3, 5))} · "
+    f"CMYK {' '.join(map(str, cmyk(s['hex'])))} (estimate)" + (f" · {s['pantone']} (visual match)" if s.get('pantone') else '') + '\n' for s in pal))
+
+# ---- fonts: shipped only when the licence allows it -----------------------------------------------------------
+shipped, unshipped = [], []
+for role in ('heading', 'body'):
+    f = cfg['fonts'][role]
+    lic = (f.get('licence') or '').lower()
+    for path in FONTS[role].values():
+        if any(k in lic for k in ('ofl', 'open font', 'apache', 'ubuntu font')):
+            shutil.copy(path, DST / 'fonts' / path.name)
+            shipped.append(path.name)
+        else:
+            unshipped.append(f"{f['family']} ({f.get('licence') or 'licence not stated'})")
+if shipped and any('ofl' in (cfg['fonts'][r].get('licence') or '').lower() for r in ('heading', 'body')):
+    (DST / 'fonts' / 'LICENCE.txt').write_text('These fonts are licensed under the SIL Open Font License 1.1 '
+                                               '(https://openfontlicense.org). They may be installed, used and shared freely; they may not be sold on their own.\n')
+
+
+# ---- Office: Word letterhead and invoice, PowerPoint deck ---------------------------------------------------------
+def png(layout, variant):
+    return OUT / 'logo/png' / f"{cfg['slug']}-{layout}-{variant}-2048w.png"
+
+
+def graphic_png(dark=False):
+    if not GRAPHIC:
+        return None
+    dst = DST / 'office' / ('graphic-dark.png' if dark else 'graphic.png')
+    subprocess.run(['rsvg-convert', '-w', '1200', str(GRAPHIC_DARK if dark else GRAPHIC), '-o', str(dst)], check=True)
+    return dst
+
+
+def office():
+    made = []
+    try:
+        import docx
+        from docx.shared import Mm, Pt, RGBColor
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        from docx.enum.table import WD_TABLE_ALIGNMENT
+        from docx.oxml.ns import qn
+        from docx.oxml import OxmlElement
+    except ImportError:
+        notes.append('office/*.docx not made: python-docx is not installed (python3 -m pip install python-docx)')
+        docx = None
+    hf, bf = cfg['fonts']['heading']['family'], cfg['fonts']['body']['family']
+    col = lambda h: RGBColor.from_string(norm(h)[1:].upper())
+    lock = best(2.5)
+
+    def setfont(style, family, size, colour, bold=False):
+        style.font.name, style.font.size, style.font.color.rgb, style.font.bold = family, Pt(size), col(colour), bold
+        rpr = style.element.get_or_add_rPr()
+        fonts = rpr.find(qn('w:rFonts'))
+        if fonts is None:
+            fonts = OxmlElement('w:rFonts')
+            rpr.append(fonts)
+        for k in ('w:ascii', 'w:hAnsi', 'w:cs', 'w:eastAsia'):
+            fonts.set(qn(k), family)
+
+    def shade(cell, colour):
+        tc = cell._tc.get_or_add_tcPr()
+        sh = OxmlElement('w:shd')
+        sh.set(qn('w:val'), 'clear')
+        sh.set(qn('w:color'), 'auto')
+        sh.set(qn('w:fill'), norm(colour)[1:])
+        tc.append(sh)
+
+    def no_borders(table):
+        tbl = table._tbl.tblPr
+        b = OxmlElement('w:tblBorders')
+        for e in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'):
+            el = OxmlElement(f'w:{e}')
+            el.set(qn('w:val'), 'nil')
+            b.append(el)
+        tbl.append(b)
+
+    def base():
+        d = docx.Document()
+        s = d.sections[0]
+        s.page_width, s.page_height = Mm(210), Mm(297)
+        s.left_margin = s.right_margin = Mm(24)
+        s.top_margin, s.bottom_margin, s.header_distance, s.footer_distance = Mm(58), Mm(30), Mm(16), Mm(12)
+        setfont(d.styles['Normal'], bf, 10, DARK)
+        d.styles['Normal'].paragraph_format.space_after = Pt(6)
+        d.styles['Normal'].paragraph_format.line_spacing = 1.3
+        for n, size in (('Title', 24), ('Heading 1', 15), ('Heading 2', 11.5)):
+            setfont(d.styles[n], hf, size, DARK if n == 'Title' else PRIMARY)
+            d.styles[n].paragraph_format.space_before = Pt(0 if n == 'Title' else 12)
+            d.styles[n].paragraph_format.space_after = Pt(6)
+        small = d.styles.add_style('Brand small', 1)
+        small.base_style = d.styles['Normal']
+        setfont(small, bf, 7.5, GREY)
+        small.paragraph_format.space_after = Pt(0)
+        # header: logo left, web and address right; footer: legal line and the graphic element
+        t = s.header.add_table(1, 2, Mm(162))
+        no_borders(t)
+        t.cell(0, 0).paragraphs[0].add_run().add_picture(str(png(lock, 'colour')), width=Mm(62))
+        r = t.cell(0, 1).paragraphs[0]
+        r.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        r.style = small
+        r.add_run(f'{WEB}\n{T["address"]}\n{PHONE} · {EMAIL}')
+        f = s.footer.paragraphs[0]
+        f.style = small
+        f.add_run(T['legal'])
+        return d
+
+    if docx:
+        d = base()
+        d.add_paragraph(T['client'] + '\n' + T['address'])
+        d.add_paragraph('00/00/0000')
+        d.add_heading(T['subject'], 2)
+        d.add_paragraph(T['dear'])
+        d.add_paragraph('Write the letter here. Body text uses the Normal style; headings use Heading 1 and Heading 2.')
+        d.add_paragraph(T['regards'])
+        p = d.add_paragraph()
+        p.add_run(T['person']).bold = True
+        p.add_run('\n' + T['role'])
+        d.save(DST / 'office' / 'letterhead.docx')
+        made.append('letterhead.docx')
+
+        d = base()
+        d.add_paragraph(T['invoice'], 'Title')
+        info = d.add_table(3, 2)
+        no_borders(info)
+        for i, (k, v) in enumerate((('No.', '0000-000'), ('Date', '00/00/0000'), ('Due', '00/00/0000'))):
+            info.cell(i, 0).text, info.cell(i, 1).text = k, v
+        d.add_paragraph()
+        d.add_paragraph(T['client'] + '\n' + T['address'])
+        rows = [(T['description'], T['qty'], T['amount'])] + [(f'{T["item"]} {n}', '1', '00.00') for n in (1, 2, 3)] + [(T['total'], '', '00.00')]
+        tab = d.add_table(len(rows), 3)
+        tab.alignment = WD_TABLE_ALIGNMENT.CENTER
+        no_borders(tab)
+        for i, row in enumerate(rows):
+            for j, v in enumerate(row):
+                c = tab.cell(i, j)
+                c.text = v
+                para = c.paragraphs[0]
+                para.paragraph_format.space_after = Pt(3)
+                para.paragraph_format.space_before = Pt(3)
+                if j:
+                    para.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                run = para.runs[0] if para.runs else para.add_run('')
+                if i == 0:
+                    shade(c, PRIMARY)
+                    run.font.color.rgb = col(text_on(PRIMARY))
+                    run.font.name = hf
+                elif i == len(rows) - 1:
+                    shade(c, TINT)
+                    run.font.name = hf
+                    run.bold = True
+        for row in tab.rows:
+            row.cells[0].width, row.cells[1].width, row.cells[2].width = Mm(102), Mm(25), Mm(35)
+        d.add_paragraph()
+        d.add_paragraph('Payment details and the legally required fields for your country go here.', 'Brand small')
+        d.save(DST / 'office' / 'invoice.docx')
+        made.append('invoice.docx')
+
+    try:
+        from pptx import Presentation
+        from pptx.util import Mm as PMm, Pt as PPt
+        from pptx.dml.color import RGBColor as PRGB
+        from pptx.oxml.ns import qn as pqn
+        from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+    except ImportError:
+        notes.append('office/presentation.pptx not made: python-pptx is not installed (python3 -m pip install python-pptx)')
+        return made
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = PMm(338.67), PMm(190.5)       # 16:9
+    W, H = prs.slide_width, prs.slide_height
+    master = prs.slide_master
+    # theme: brand colours and fonts, so new slides, charts and tables follow the brand
+    theme_part = master.part.part_related_by(RT.THEME)
+    xml = theme_part.blob.decode('utf-8')
+    pal_hex = [norm(s['hex'])[1:].upper() for s in pal] + [ACCENT[1:].upper()] * 6
+    slots = {'dk1': DARK[1:].upper(), 'lt1': 'FFFFFF', 'dk2': PRIMARY[1:].upper(), 'lt2': TINT[1:].upper(),
+             'accent1': PRIMARY[1:].upper(), 'accent2': ACCENT[1:].upper()}
+    others = [h for h in pal_hex if h not in slots.values()]
+    for i, k in enumerate(('accent3', 'accent4', 'accent5', 'accent6')):
+        slots[k] = (others + [GREY[1:].upper()] * 4)[i]
+    for k, v in slots.items():
+        xml = re.sub(rf'(<a:{k}>)(.*?)(</a:{k}>)', rf'\1<a:srgbClr val="{v}"/>\3', xml, flags=re.S)
+    xml = re.sub(r'(<a:majorFont>\s*<a:latin typeface=")[^"]*', rf'\g<1>{hf}', xml)
+    xml = re.sub(r'(<a:minorFont>\s*<a:latin typeface=")[^"]*', rf'\g<1>{bf}', xml)
+    theme_part._blob = xml.encode('utf-8')
+
+    def add_pic(part_owner, img, x, y, w):
+        from PIL import Image
+        iw, ih = Image.open(img).size
+        h = int(w * ih / iw)
+        _, rid = part_owner.part.get_or_add_image_part(str(img))
+        from pptx.oxml.shapes.picture import CT_Picture
+        tree = part_owner.shapes._spTree
+        sid = max([int(e.get('id')) for e in tree.iter() if e.tag.endswith('}cNvPr')] + [1]) + 1
+        tree.append(CT_Picture.new_pic(sid, f'Logo {sid}', '', rid, x, y, w, h))
+
+    def colour_text(ph, colour, family, size=None):
+        """Set the text style a placeholder hands down to slides (its list style), not just its prompt text."""
+        from lxml import etree
+        A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
+        body = ph._element.find(pqn('p:txBody'))
+        lst = body.find(pqn('a:lstStyle'))
+        if lst is None:
+            lst = etree.SubElement(body, pqn('a:lstStyle'))
+            body.insert(1, lst)
+        lvl = lst.find(pqn('a:lvl1pPr'))
+        if lvl is None:
+            lvl = etree.SubElement(lst, pqn('a:lvl1pPr'))
+        lvl.set('algn', 'l')
+        for old in lvl.findall(pqn('a:defRPr')):
+            lvl.remove(old)
+        d = etree.SubElement(lvl, pqn('a:defRPr'))
+        if size:
+            d.set('sz', str(int(size * 100)))
+        fill = etree.SubElement(d, pqn('a:solidFill'))
+        etree.SubElement(fill, pqn('a:srgbClr')).set('val', norm(colour)[1:].upper())
+        etree.SubElement(d, pqn('a:latin')).set('typeface', family)
+
+    # the default layouts are drawn for 4:3: stretch every position and width to 16:9
+    fx = W / 9144000
+    for part_owner in [master] + list(prs.slide_layouts):
+        for xf in part_owner._element.iter(pqn('a:xfrm')):
+            off, ext = xf.find(pqn('a:off')), xf.find(pqn('a:ext'))
+            if off is not None:
+                off.set('x', str(int(int(off.get('x')) * fx)))
+            if ext is not None:
+                ext.set('cx', str(int(int(ext.get('cx')) * fx)))
+
+    # master: the symbol small, bottom right, on every light slide
+    add_pic(master, png(SYM, 'colour'), W - PMm(30), H - PMm(20), PMm(16))
+    layouts = prs.slide_layouts
+    for idx in (0, 2):     # title and section layouts: dark, no master logo, reversed logo of their own
+        lay = layouts[idx]
+        lay._element.set('showMasterSp', '0')
+        lay.background.fill.solid()
+        lay.background.fill.fore_color.rgb = PRGB.from_string(DARK[1:].upper())
+        for ph in lay.placeholders:
+            colour_text(ph, text_on(DARK), hf if ph.placeholder_format.idx == 0 else bf)
+            if ph.placeholder_format.idx in (0, 1):   # title and subtitle at the left, clear of the graphic
+                ph.left, ph.width = PMm(20), PMm(180)
+                if idx == 0:
+                    ph.top, ph.height = (PMm(72), PMm(36)) if ph.placeholder_format.idx == 0 else (PMm(110), PMm(20))
+        add_pic(lay, png(best(2.5) if idx == 0 and LOGO_USE != 'symbol' else SYM, 'reversed'), PMm(20), PMm(16), PMm(70 if idx == 0 and LOGO_USE != 'symbol' else 24))
+        if GRAPHIC and idx == 0:
+            add_pic(lay, graphic_png(True), W - PMm(130), H - PMm(120), PMm(110))
+    for lay in list(layouts)[1:2] + list(layouts)[3:]:
+        for ph in lay.placeholders:
+            if ph.placeholder_format.idx == 0:
+                colour_text(ph, DARK, hf)
+    s = prs.slides.add_slide(layouts[0])
+    s.shapes.title.text = T['slide_title']
+    s.placeholders[1].text = TAG or NAME
+    s = prs.slides.add_slide(layouts[2])
+    s.shapes.title.text = 'Section title'
+    s.placeholders[1].text = 'Optional line under the section title'
+    s = prs.slides.add_slide(layouts[1])
+    s.shapes.title.text = T['slide_two']
+    s.placeholders[1].text = 'One idea per slide\nShort lines, not paragraphs\nCharts and tables take the brand colours from the theme'
+    s = prs.slides.add_slide(layouts[5])
+    s.shapes.title.text = f'{EMAIL}\n{WEB}'
+    for para in s.shapes.title.text_frame.paragraphs:
+        para.font.size = PPt(28)
+    prs.save(DST / 'office' / 'presentation.pptx')
+    for f in (DST / 'office').glob('graphic*.png'):
+        f.unlink()
+    return made + ['presentation.pptx']
+
+
+office_made = office()
+
+# ---- README ----------------------------------------------------------------------------------------------------
+fams = sorted({cfg['fonts'][r]['family'] for r in ('heading', 'body')})
+lines = [f'{NAME} · editable templates', '=' * 40, '',
+         f'1. Install the brand font{"s" if len(fams) > 1 else ""} first: {", ".join(fams)}.'
+         + (' The files are in fonts/.' if shipped else ' (Not included: get them from the foundry or Google Fonts.)'),
+         '   Without the font, programs replace it and the layout shifts.', '',
+         '2. Which file to open', '',
+         '   print/*.svg   EDIT THESE. Layered (Background, Graphic, Logo, Text, Cut line), live text, plain vector paths.',
+         '                 Illustrator: File > Open (layers come in as named groups). Affinity, Inkscape, Figma: open or drag in.',
+         '                 The artboard is the trimmed size; backgrounds run past the edge for the bleed.',
+         '   print/*.pdf   SEND THESE TO THE PRINTER. Real size, bleed and crop marks, fonts embedded, text still live.',
+         '                 After editing an SVG, export a new PDF (PDF/X-4, 3 mm bleed, crop marks) from your program.',
+         '   screen/       social and web images: edit the .svg, upload the .png.',
+         '   office/       Word letterhead and invoice, PowerPoint deck: for everyday use by the team.'
+         if office_made else '   office/       (not made: install python-docx and python-pptx and run build_templates.py again)',
+         '   swatches/     the palette as an Adobe Swatch Exchange file (.ase) for Illustrator, InDesign, Photoshop, Affinity,',
+         '                 and as a text list. CMYK values are mathematical estimates: proof them before printing.', '',
+         '3. Placeholders', '',
+         '   Names, phone numbers, addresses and legal lines are placeholders. Replace them in the Text layer.',
+         '   Never retype or redraw the logo: copy it from logo/svg or from another template.',
+         '   Each logo is one group named Logo (Logo-2, Logo-3 when a piece has more than one); a logo with a name holds Logo-symbol and Logo-text, which Ungroup separates. The graphic element is Graphic.', '',
+         '   Getting the fonts legally: ' + FONT_SOURCE, '',
+         '4. The files', '']
+for folder, p, use in PIECES:
+    lines.append(f'   {folder}/{p.name}   {use}')
+for f in office_made:
+    lines.append(f'   office/{f}')
+if unshipped:
+    lines += ['', 'Fonts not included because of their licence: ' + ', '.join(sorted(set(unshipped)))]
+(DST / 'README.txt').write_text('\n'.join(lines) + '\n')
+
+# ---- previews for screen pieces (Chrome renders the SVG with the brand font) and checks ------------------------------
+CHROME = os.environ.get('CHROME') or next((c for c in ('google-chrome', 'chromium', 'chromium-browser', 'chrome',
+                                                          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome') if shutil.which(c) or os.path.exists(c)), None)
+
+
+def font_css():
+    css = ''
+    for role in ('heading', 'body'):
+        for w, path in FONTS[role].items():
+            f = font(role, int(w))
+            css += f'@font-face{{font-family:"{cfg["fonts"][role]["family"]}";src:url("{path.as_uri()}");font-weight:{f.weight if f else w}}}'
+    return css
+
+
+def shot(svg_path, png_path, w, h):
+    page = pathlib.Path(tempfile.mkdtemp()) / 'p.html'
+    page.write_text(f'<!doctype html><style>{font_css()}html,body{{margin:0}}img,object{{display:block}}</style>'
+                    f'<object data="{svg_path.as_uri()}" type="image/svg+xml" width="{w}" height="{h}"></object>')
+    subprocess.run([CHROME, '--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
+                    '--virtual-time-budget=3000', f'--screenshot={png_path}', f'--window-size={w},{h}', page.as_uri()],
+                   capture_output=True, timeout=120)
+
+
+if CHROME:
+    for folder, p, use in PIECES:
+        if p.unit == 'px':
+            shot(DST / folder / f'{p.name}.svg', DST / folder / f'{p.name}.png', int(p.w), int(p.h))
+else:
+    notes.append('screen/*.png not made: Chrome was not found (set CHROME=/path)')
+
+# checks: every PDF has live text in the brand font and no images; every SVG has no <image>, <text> stays live
+problems = []
+for folder, p, use in PIECES:
+    s = (DST / folder / f'{p.name}.svg').read_text()
+    if '<image' in s or 'xlink:href' in s:
+        problems.append(f'{p.name}.svg holds an image')
+    if HAS_FONTS:
+        b = (DST / folder / f'{p.name}.pdf').read_bytes()
+        if b'/Subtype /Image' in b:
+            problems.append(f'{p.name}.pdf holds an image')
+        wants_text = any(kind == 'text' for items in p.items.values() for kind, _, _ in items)
+        if wants_text and shutil.which('pdftotext'):
+            got = subprocess.run(['pdftotext', str(DST / folder / f'{p.name}.pdf'), '-'], capture_output=True, text=True).stdout
+            if not got.strip():
+                problems.append(f'{p.name}.pdf: text not readable as text')
+CHECK = cfg['_dir'] / 'checks'
+CHECK.mkdir(exist_ok=True)
+if shutil.which('pdftoppm') and HAS_FONTS:
+    from PIL import Image, ImageDraw
+    tiles = []
+    tmp = pathlib.Path(tempfile.mkdtemp())
+    for folder, p, use in PIECES:
+        src = DST / folder / f'{p.name}.pdf'
+        if getattr(p, 'preview_bg', None):     # white art on a transparent piece: show it on the ground it is made for
+            import copy
+            q = copy.copy(p)
+            q.items = {k: list(v) for k, v in p.items.items()}
+            q.items['Background'] = []
+            q.rect(0, 0, p.w, p.h, p.preview_bg)
+            src = tmp / f'{p.name}.pdf'
+            src.write_bytes(q.pdf())
+        subprocess.run(['pdftoppm', '-png', '-singlefile', '-scale-to', '420', str(src), str(tmp / p.name)], check=True)
+        tiles.append((p.name, Image.open(tmp / f'{p.name}.png').convert('RGB')))
+    for n in range(0, len(tiles), 12):
+        group = tiles[n:n + 12]
+        sheet = Image.new('RGB', (4 * 460, 3 * 470), '#8a8a8a')
+        d = ImageDraw.Draw(sheet)
+        for i, (name, im) in enumerate(group):
+            x, y = (i % 4) * 460 + 20, (i // 4) * 470 + 20
+            im.thumbnail((420, 420))
+            sheet.paste(im, (x, y))
+            d.text((x, y + 428), name, fill='#ffffff')
+        sheet.save(CHECK / f'templates-{n // 12 + 1}.png')
+print(f'{len(PIECES)} pieces -> {DST} ({"svg + pdf" if HAS_FONTS else "svg only"}); office: {", ".join(office_made) or "none"}')
+for n in notes:
+    print('NOTE:', n)
+print('template problems:', '; '.join(problems) if problems else 'none')
+if shutil.which('pdftoppm'):
+    print('look at', CHECK / 'templates-*.png')

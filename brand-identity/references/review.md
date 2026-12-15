@@ -31,5 +31,10 @@ restraint and following its own rule · palette proportions hold.
 **Truth**: no invented facts or real-looking personal data · estimates labelled · open points listed ·
 all visible words in the guide's language (including custom content).
 
+**Templates** (`checks/templates-*.png`): every piece real size, nothing touching the trim by accident, bleed
+on full-colour backgrounds · white artwork for dark grounds shown on a dark ground · text is the brand font and
+reads (`template problems: none` means live text and no bitmaps) · placeholders, not invented details · the Word and
+PowerPoint files open and follow the brand (render them with LibreOffice when it is installed).
+
 **Output**: real PDF pages checked (not browser screenshots; shadows that look fine in Chrome can print as
 grey blocks, so use borders) · page count at least 10 · fonts loaded.
