@@ -86,6 +86,14 @@ def best(aspect):
 
 
 SYM = 'symbol' if 'symbol' in man['layouts'] else 'primary'
+# "logo_use": "symbol" puts the symbol alone wherever the full logo is not required (doors, cards, merchandise...);
+# the pieces that must carry the name (cover, letterhead, invoice, fascia) ask for LOCKUP
+SYMBOL_FIRST = cfg.get('logo_use') == 'symbol' and SYM == 'symbol'
+LOCKUP = '__lockup__'
+
+
+def brand_layout(aspect):
+    return SYM if SYMBOL_FIRST else best(aspect)
 
 
 def box(x, y, w, h, inner='', style='', cls=''):
@@ -97,7 +105,7 @@ def img(path, style=''):
 
 
 def place(x, y, w, h, layout=None, variant='colour', pos='center'):
-    layout = layout or best(w / h)
+    layout = best(w / h) if layout == LOCKUP else (layout or brand_layout(w / h))
     return box(x, y, w, h, img(src(layout, variant), f'width:100%;height:100%;object-fit:contain;object-position:{pos}'))
 
 
@@ -157,7 +165,7 @@ def page(key, body, lead=None, bg='#fff', listed=True, head=True, folio=True):
 
 # ---- core pages ------------------------------------------------------------
 def p_cover():
-    body = graphic(150, 90, 129, 100, True) + place(18, 18, 110, 32, None, 'reversed', 'left top')
+    body = graphic(150, 90, 129, 100, True) + place(18, 18, 110, 32, LOCKUP, 'reversed', 'left top')
     # keep hyphenated words whole in the big headline
     headline = re.sub(r'(\S+-\S+)', r'<span style="white-space:nowrap">\1</span>', TAG or NAME)
     body += txt(18, 100, 128 if GRAPHIC else 150, headline, 38, text_on(DARK), 700, HF, 'line-height:1.05')
@@ -354,7 +362,7 @@ def a_stationery():
     front = place(14, 12, 57, 28, None, 'reversed') + graphic(55, 36, 28, 18, True)
     back = (place(65, 6, 14, 14, SYM) + txt(7, 7, 55, T['person'], 11, weight=700, font=HF) + txt(7, 13, 55, T['role'], 7.5, GREY)
             + txt(7, 33, 70, f'{PHONE}<br>{EMAIL}<br>{WEB}<br>{T["address"]}', 7, GREY))
-    sheet = (place(12, 10, 36, 16, None, pos='left top') + txt(62, 11, 32, f'{WEB}<br>{T["address"]}', 5.5, GREY, extra='text-align:right')
+    sheet = (place(12, 10, 36, 16, LOCKUP, pos='left top') + txt(62, 11, 32, f'{WEB}<br>{T["address"]}', 5.5, GREY, extra='text-align:right')
              + txt(12, 37, 70, f'{T["client"]}<br>{T["address"]}<br><br><b>{T["subject"]}</b><br><br>{T["dear"]}', 6.5)
              + lines(12, 68, 81, 8) + txt(12, 100, 60, f'{T["regards"]}<br><br><b>{T["person"]}</b><br>{T["role"]}', 6.5)
              + txt(12, 137, 70, T['legal'], 5, GREY) + graphic(76, 128, 25, 18))
@@ -374,7 +382,7 @@ def a_envelopes():
 
 def a_documents():
     rows = ''.join(f'<tr><td>{T["item"]} {i}</td><td>1</td><td>00.00</td></tr>' for i in (1, 2, 3))
-    inv = (place(10, 9, 36, 17, None, pos='left top') + txt(62, 9, 33, T['invoice'], 15, weight=700, font=HF, extra='text-align:right')
+    inv = (place(10, 9, 36, 17, LOCKUP, pos='left top') + txt(62, 9, 33, T['invoice'], 15, weight=700, font=HF, extra='text-align:right')
            + txt(10, 32, 60, f'{T["client"]}<br>{T["address"]}', 6.5, GREY)
            + f'<table class="abs" style="left:10mm;top:52mm;width:85mm"><tr><td><b>{T["description"]}</b></td><td>{T["qty"]}</td><td>{T["amount"]}</td></tr>{rows}</table>'
            + box(52, 92, 43, 11, f'{T["total"]} &nbsp; 00.00', f'background:{TINT};font:700 8pt {HF};padding:3mm;text-align:right')
@@ -448,7 +456,7 @@ def a_app():
 
 def a_signage():
     glass = ''.join(box(x, 36, 36, 62, '', 'background:linear-gradient(135deg,#cdd8ea,#eef2f9 45%,#c3cfe4);border:1.2mm solid #50546a') for x in (10, 52, 94))
-    fascia = box(0, 0, 140, 28, place(30, 4, 80, 20, None, 'reversed'), f'background:{DARK}') + glass + box(0, 100, 140, 6, '', 'background:#9a9ba4')
+    fascia = box(0, 0, 140, 28, place(30, 4, 80, 20, LOCKUP, 'reversed'), f'background:{DARK}') + glass + box(0, 100, 140, 6, '', 'background:#9a9ba4')
     way = place(8, 8, 18, 18, SYM, 'reversed') + ''.join(box(8, 36 + i * 15, 38, .3, '', 'background:rgba(255,255,255,.3)') + txt(8, 40 + i * 15, 42, w, 10, text_on(DARK), 700, HF) for i, w in enumerate(T['wayfinding']))
     body = (box(18, 46, 140, 106, fascia, 'background:#e8e5df;overflow:hidden') + cap(18, 154, T['fascia'], 100) + paper(166, 46, 54, 130, way, DARK) + cap(166, 179, T['totem'], 54)
             + paper(228, 46, 51, 40, place(7, 7, 37, 20, None, 'mono') + txt(0, 31, 51, WEB, 6, extra='text-align:center'), '#e6e8ec') + cap(228, 88, T['plaque'], 51)
@@ -503,12 +511,19 @@ def van_art(uid, style, marks=False):
     body, variant, ink, band = LIVERY[style]
     dark = style != 'light'
     z = V.van_side(uid, body)[1]
-    L = best(1.5)
-    r = fit(L, (z['rear_panel'][0] + 8, 44, z['rear_panel'][2] - 16, 70), .96)
-    live = sill_art((208, 106, 134, 78), body, band, (15, 158, 582, 9), dark)
-    live += limg(L, variant, r)
     sx, sy, sw, sh = z['sliding']
-    live += vtext(sx + sw / 2, 76, WEB, web_size(sw - 18), ink)
+    if SYMBOL_FIRST:   # the symbol alone, large, on the sliding door; the graphic element on the rear panel
+        L = SYM
+        r = fit(L, (sx + 14, 34, sw - 28, 54), 1)
+        live = sill_art((30, 34, 138, 104), body, band, (15, 158, 582, 9), dark)
+        live += limg(L, variant, r)
+        live += vtext(sx + sw / 2, 124, WEB, web_size(sw - 18, 15), ink)
+    else:
+        L = best(1.5)
+        r = fit(L, (z['rear_panel'][0] + 8, 44, z['rear_panel'][2] - 16, 70), .96)
+        live = sill_art((208, 106, 134, 78), body, band, (15, 158, 582, 9), dark)
+        live += limg(L, variant, r)
+        live += vtext(sx + sw / 2, 76, WEB, web_size(sw - 18), ink)
     art = V.van_side(uid, body, live)[0]
     if marks:
         art += van_marks(uid, z, r, L)
@@ -546,7 +561,7 @@ def van_marks(uid, z, r, L):
 def rear_art(uid, style):
     body, variant, ink, band = LIVERY[style]
     z = V.van_rear(uid, body)[1]
-    L = best(2.6)
+    L = brand_layout(2.6)
     ux, uy, uw, uh = z['under_glass']
     r = fit(L, (ux + 8, uy + 2, uw - 16, uh - 4), .95)
     live = limg(L, variant, r) + vtext(115, 164, WEB, web_size(120, 12), ink)
@@ -590,7 +605,7 @@ def p_fleet():
     for kind in kinds:
         w, vbx, _, label = slots[kind]
         if kind == 'car':
-            L = best(2.6)
+            L = brand_layout(2.6)
             z = V.car_side('fc', '#fff')[1]
             r = fit(L, z['logo'], .95)
             live = limg(L, 'colour', r)
@@ -598,7 +613,7 @@ def p_fleet():
         else:
             body_c, variant, ink, band = LIVERY['colour']
             z = V.truck_side('ft', body_c)[1]
-            L = best(2.2)
+            L = brand_layout(2.2)
             r = fit(L, z['logo'], .9)
             sx, sy, sw, sh = z['sill']
             wx, wy, ww, ws = z['web']
@@ -611,7 +626,7 @@ def p_fleet():
     mg = place(5, 5, 40, 14, None, 'colour') + txt(0, 22, 50, WEB, 7, DARK, 700, HF, 'text-align:center')
     tiles.append((paper(5, 6, 50, 32, mg, '#fff'), T['magnet'], '#e6e8ec'))
     glass = f'<svg class="abs" style="left:4mm;top:4mm;width:52mm;height:36mm" viewBox="0 0 100 60"><path d="M8 4H92L98 56H2Z" fill="#33405f"/></svg>'
-    tiles.append((glass + place(12, 25, 36, 9, None, 'white'), T['rearwin'], '#e6e8ec'))
+    tiles.append((glass + (place(18, 12, 24, 24, SYM, 'white') if SYMBOL_FIRST else place(12, 25, 36, 9, None, 'white')), T['rearwin'], '#e6e8ec'))
     card = (place(5, 4, 22, 9, None, 'colour') + txt(5, 15, 45, f'<b>{T["pass_title"]}</b>', 7, DARK, 700, HF)
             + txt(5, 21, 45, T['pass_no'], 6.5, GREY) + txt(5, 26, 45, T['pass_valid'], 6.5, GREY) + box(5, 31, 46, 1.2, '', f'background:{ACCENT}'))
     tiles.append((paper(3, 5, 54, 34, card, '#fff'), T['pass'], '#e6e8ec'))
@@ -778,11 +793,19 @@ logo/pdf/   print
 logo/png/   512 / 2048 px
 logo/icons/ app icons, favicon
 templates/  email-signature.html"""
+    if (OUT / 'templates/README.txt').exists():
+        tree += """
+templates/print/   editable SVG + print PDF
+templates/screen/  social and web images
+templates/office/  Word, PowerPoint
+templates/swatches/ .ase palette"""
     if 'digital' in cfg:
         tree += f"\n{cfg['slug']}.tokens.json  design tokens"
     if HAS_SITE:
         tree += "\nwebsite/     static first page"
-    body = box(18, 48, 135, 62 if HAS_SITE else 55, f'<pre style="font:10pt/1.9 monospace;margin:0">{tree}</pre>', f'background:{TINT};padding:6mm;border-radius:2mm')
+    n = tree.count('\n') + 1
+    fs = 10 if n <= 8 else 7.5                     # the templates add lines: keep the list inside its box
+    body = box(18, 48, 135, 62 if HAS_SITE else 55, f'<pre style="font:{fs}pt/{1.9 if n <= 8 else 1.6} monospace;margin:0">{tree}</pre>', f'background:{TINT};padding:6mm;border-radius:2mm')
     body += txt(165, 48, 114, f"{cfg['slug']}-<b>layout</b>-<b>colour</b><br><br>layout: {', '.join(man['layouts'])}<br>colour: {', '.join(man['variants'])}", 10, GREY)
     pts = content.get('open_points', [])
     if any(k in cfg and not cfg[k].get('approved') for k in ('strategy', 'voice')):

@@ -1,6 +1,6 @@
 ---
 name: brand-identity
-description: Act as a senior graphic designer and turn any logo into a complete brand identity - a brand guidelines PDF of 13+ A4 landscape pages (construction, clear space, variants, monochrome, colour, typography, graphic element, stationery, documents, email, social, app, signage, vehicles, merchandise, packaging) plus a logo file package (SVG, PDF, PNG, app icons, favicon, email signature) and a one-page static website proposal, all in one run. Use whenever the user has a logo and wants a brand book, brand guidelines, brand manual, identity system, logo variants, mockups or applications of a logo, or says things like "do the branding for this logo", "manual de identidad", "imagen corporativa" or "manual de marca", even if they only name a few of these pieces. Starts from an SVG, or from a JPG, PNG or other image that it first rebuilds as a clean SVG (vectorising), and can stop after the vector when that is all the user wants ("vectorise this logo"). Not for inventing a new logo.
+description: Act as a senior graphic designer and turn any logo into a complete brand identity - a brand guidelines PDF of 13+ A4 landscape pages (construction, clear space, variants, monochrome, colour, typography, graphic element, stationery, documents, email, social, app, signage, vehicles, merchandise, packaging) plus a logo file package (SVG, PDF, PNG, app icons, favicon, email signature), editable production templates (layered SVG and print PDF with live text for every application, Word letterhead and invoice, PowerPoint deck, swatches) and a one-page static website proposal, all in one run. Use whenever the user has a logo and wants a brand book, brand guidelines, brand manual, identity system, logo variants, mockups or applications of a logo, or says things like "do the branding for this logo", "manual de identidad", "imagen corporativa" or "manual de marca", even if they only name a few of these pieces. Starts from an SVG, or from a JPG, PNG or other image that it first rebuilds as a clean SVG (vectorising), and can stop after the vector when that is all the user wants ("vectorise this logo"). Not for inventing a new logo.
 ---
 
 # Brand identity from a logo
@@ -109,8 +109,18 @@ illustration, icons and motion rules see `references/imagery.md`.
 ### 4. Produce
     python3 <skill>/scripts/logo_package.py brand.json
     python3 <skill>/scripts/build_site.py brand.json     # always, before the guide, which shows its screenshots
+    python3 <skill>/scripts/build_templates.py brand.json  # editable files the client and printers work from
     python3 <skill>/scripts/build_guide.py brand.json
     python3 <skill>/scripts/render_check.py brand.json
+
+**The guide PDF shows the applications; it is not a file anyone can edit** (a browser prints it, so every
+mockup is clipped and its text split into pieces). What the client edits and sends to print is `templates/`:
+for every piece a layered SVG (Background, Graphic, Logo, Text; live text; plain vector paths) and a print PDF
+(real size, 3 mm bleed, crop marks, fonts embedded, text still live), Word files for the letterhead and invoice,
+a PowerPoint deck whose theme carries the brand colours and fonts, and an `.ase` swatch file. They need the font
+files: when a font is only on Google Fonts, ask to download it (they are usually SIL OFL) and list the files in
+`fonts.<role>.files`. `"logo_use": "symbol"` puts the symbol alone wherever the name is not required (vehicle doors,
+cards, merchandise), in the guide and the templates alike.
 
 For applications the built-in set does not cover (menus, uniforms for a clinic, trade-show stand), write
 your own page and add it through `custom_pages`.
@@ -118,18 +128,23 @@ your own page and add it through `custom_pages`.
 ### 5. Review like an art director
 Fix every layout issue the checker reports, then **look at every contact sheet**. The templates are a
 starting layout that has not met this logo before: very wide, very tall or very fine marks will need
-changes. Run through `references/review.md`, including strategy and voice when those pages exist, and `checks/site-390.png`, `site-768.png`, `site-1440.png`. Edit `brand.json`, add custom pages, or copy
+changes. Run through `references/review.md`, including strategy and voice when those pages exist, and `checks/site-390.png`, `site-768.png`, `site-1440.png`, and `checks/templates-*.png` (the template PDFs as a
+printer will see them). `build_templates.py` must report `template problems: none`. Edit `brand.json`, add custom pages, or copy
 `build_guide.py` into the project and adapt it there, then rebuild. Do not edit the skill's copy to suit
 one brand.
 
 ### 6. Hand over
-Give the PDF and the folder. The handover page carries version, date and owner (`version`, `updated`,
+Give the PDF and the folder, and say which files are for editing: `templates/print/*.svg` (layered, for the
+designer), `templates/print/*.pdf` (for the printer), `templates/office/` (for the team), and that the fonts in
+`templates/fonts/` must be installed first. The handover page carries version, date and owner (`version`, `updated`,
 `owner`): ask who owns later changes. Report briefly: what was derived from the logo, what is your proposal and
-needs approval, what is an estimate, and what was not tested (print proof, email clients, trademark search).
+needs approval, what is an estimate, and what was not tested (print proof, email clients, trademark search, and
+opening the templates in the client's own programs).
 
 ## Requirements
 Python 3 with Pillow, `rsvg-convert`, Chrome or Chromium; to render the real PDF pages for review, `swift` on macOS or
 `pdftoppm` (`poppler-utils`) on Linux.
-fontTools only for `typeset_wordmark` (use a virtual environment).
+fontTools for the editable templates and for `typeset_wordmark`; python-docx and python-pptx for the Word and
+PowerPoint templates (without them the rest is still built). Use a virtual environment.
 Vectorising (step 0) also needs numpy for curve fitting and image restoring, plus fontTools and uharfbuzz for
 re-setting lettering, and an SVG renderer (`rsvg-convert` is already required). Ask before installing any of them.

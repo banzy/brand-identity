@@ -34,6 +34,8 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
 
   "graphic": {"file": "graphic.svg", "file_on_dark": "graphic-dark.svg", "rule": "How to use it."},
   "photos": [],                    // licensed files only; the first two also back reversed-logo examples
+  "logo_use": "lockup",            // or "symbol": the symbol alone wherever the name is not required (doors, cards, merch)
+  "templates": true,               // false skips build_templates.py (editable SVG/PDF, Word, PowerPoint, swatches)
   "applications": ["stationery","envelopes","documents","email","social","signage","vehicles","merch"],   // the default and the full set: keep it whole unless the client drops something
   "proposed_extensions": [{"key": "loyalty-card", "reason": "one line why it fits this business"}],   // offered, not built; one the client accepts moves to custom_pages. Sector core pages go straight into applications / custom_pages
   "vehicles": ["car", "truck"],     // optional: bodies shown after the vans (car, truck); the vans and the livery page are always drawn
