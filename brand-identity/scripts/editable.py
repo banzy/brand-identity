@@ -315,17 +315,22 @@ class Piece:
                f'<title>{esc(self.title or self.name)}</title>']
         if self.bleed:
             out.append(f'<desc>Artboard = trimmed size. Backgrounds run {self.bleed:g} mm past the edge for bleed.</desc>')
+        seen = {}   # ids are unique across the whole file: layers are "layer-…", logo groups "Logo", "Logo-2", …
         for layer in LAYERS:
             items = self.items[layer]
             if not items:
                 continue
-            out.append(f'<g id="{layer}" inkscape:groupmode="layer" inkscape:label="{layer}">')
+            lid_layer = 'layer-' + re.sub(r'[^a-z0-9]+', '-', layer.lower()).strip('-')
+            out.append(f'<g id="{lid_layer}" inkscape:groupmode="layer" inkscape:label="{layer}">')
             for kind, data, label in items:
                 if kind == 'path':
                     out.append(_svg_path(data))
                 elif kind == 'group':
-                    lid = f' id="{esc(label)}"' if label else ''
-                    out.append(f'<g{lid}>' + ''.join(_svg_path(p) for p in data) + '</g>')
+                    # one named group per use: "Logo", "Logo 2", "Graphic"; plain ids, no spaces, unique in the file
+                    base = re.sub(r'[^A-Za-z0-9]+', '-', (label or 'Group').split(' ')[0]).strip('-').capitalize() or 'Group'
+                    seen[base] = seen.get(base, 0) + 1
+                    lid = base if seen[base] == 1 else f'{base}-{seen[base]}'
+                    out.append(f'<g id="{lid}" inkscape:label="{lid}">' + ''.join(_svg_path(p) for p in data) + '</g>')
                 else:
                     out.append(self._svg_text(data))
             out.append('</g>')

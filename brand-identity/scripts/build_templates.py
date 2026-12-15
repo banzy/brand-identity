@@ -82,6 +82,11 @@ def font(role, weight=400):
     return FONT_CACHE[path]
 
 
+_src = {}
+for _r in ('heading', 'body'):
+    _f = cfg['fonts'][_r]
+    _src.setdefault(_f['family'], f"{_f.get('source') or 'ask the designer for the official source'} ({_f.get('licence') or 'licence not stated'})")
+FONT_SOURCE = '; '.join(f'{k}: {v}' for k, v in _src.items())
 HEAD = lambda: font('heading', 700)
 BODY = lambda: font('body', 400)
 
@@ -145,7 +150,7 @@ def layout_for(mode, w, h):
 
 def logo(p, x, y, w, h, variant='colour', mode='brand', align='center'):
     L = layout_for(mode, w, h)
-    return p.art(art(OUT / 'logo/svg' / f"{cfg['slug']}-{L}-{variant}.svg"), x, y, w, h, 'Logo', align, label=f'logo {L} {variant}')
+    return p.art(art(OUT / 'logo/svg' / f"{cfg['slug']}-{L}-{variant}.svg"), x, y, w, h, 'Logo', align, label='Logo')
 
 
 GRAPHIC = rel(cfg, cfg['graphic']['file']) if cfg.get('graphic') else None
@@ -154,7 +159,7 @@ GRAPHIC_DARK = rel(cfg, cfg['graphic'].get('file_on_dark', cfg['graphic']['file'
 
 def graphic(p, x, y, w, h, dark=False, align='center'):
     if GRAPHIC:
-        p.art(art(GRAPHIC_DARK if dark else GRAPHIC), x, y, w, h, 'Graphic', align, label='graphic element')
+        p.art(art(GRAPHIC_DARK if dark else GRAPHIC), x, y, w, h, 'Graphic', align, label='Graphic')
 
 
 # ---- the pieces ------------------------------------------------------------------------------------------
@@ -652,7 +657,9 @@ lines = [f'{NAME} · editable templates', '=' * 40, '',
          '                 and as a text list. CMYK values are mathematical estimates: proof them before printing.', '',
          '3. Placeholders', '',
          '   Names, phone numbers, addresses and legal lines are placeholders. Replace them in the Text layer.',
-         '   Never retype or redraw the logo: copy it from logo/svg or from another template.', '',
+         '   Never retype or redraw the logo: copy it from logo/svg or from another template.',
+         '   Each logo is one group named Logo (Logo-2, Logo-3 when a piece has more than one); the graphic element is Graphic.', '',
+         '   Getting the fonts legally: ' + FONT_SOURCE, '',
          '4. The files', '']
 for folder, p, use in PIECES:
     lines.append(f'   {folder}/{p.name}   {use}')

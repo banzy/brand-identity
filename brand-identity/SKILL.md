@@ -119,7 +119,10 @@ for every piece a layered SVG (Background, Graphic, Logo, Text; live text; plain
 (real size, 3 mm bleed, crop marks, fonts embedded, text still live), Word files for the letterhead and invoice,
 a PowerPoint deck whose theme carries the brand colours and fonts, and an `.ase` swatch file. They need the font
 files: when a font is only on Google Fonts, ask to download it (they are usually SIL OFL) and list the files in
-`fonts.<role>.files`. `"logo_use": "symbol"` puts the symbol alone wherever the name is not required (vehicle doors,
+`fonts.<role>.files`. Fonts with an open licence (SIL OFL, Apache, Ubuntu Font) are copied into `templates/fonts/`; the
+README says where to get them, and `fonts.<role>.source` in `brand.json` gives the official link (for IBM Plex Mono:
+https://github.com/IBM/plex, SIL OFL 1.1). Only download a font after asking the client. Each logo is one group
+named `Logo` (`Logo-2` and so on when a piece has several), the graphic element `Graphic`. `"logo_use": "symbol"` puts the symbol alone wherever the name is not required (vehicle doors,
 cards, merchandise), in the guide and the templates alike.
 
 For applications the built-in set does not cover (menus, uniforms for a clinic, trade-show stand), write

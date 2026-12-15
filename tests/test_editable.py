@@ -65,6 +65,10 @@ class Editable(unittest.TestCase):
         self.assertNotIn('<image', s)
         self.assertNotIn('transform=', s)
         self.assertEqual(root.get('width'), '85mm')
+        ids = [el.get('id') for el in root.iter() if el.get('id')]
+        self.assertEqual(len(ids), len(set(ids)), 'ids must be unique')
+        self.assertTrue(all(' ' not in i for i in ids), 'ids must have no spaces')
+        self.assertIn('Logo', ids)
 
     def test_pdf_has_live_text_bleed_and_no_images(self):
         b = self.p.pdf()
