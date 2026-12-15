@@ -70,6 +70,14 @@ class Editable(unittest.TestCase):
         self.assertTrue(all(' ' not in i for i in ids), 'ids must have no spaces')
         self.assertIn('Logo', ids)
 
+    def test_logo_with_text_holds_breakable_subgroups(self):
+        p = E.Piece('x', 50, 20)
+        p.art(E.Art(self.dir / 'a.svg'), 0, 0, 50, 20, 'Logo', label='Logo', parts={'symbol': [0], 'text': [1]})
+        s = p.svg()
+        self.assertIn('id="Logo-symbol"', s)
+        self.assertIn('id="Logo-text"', s)
+        self.assertEqual(s.count('<path'), 2)
+
     def test_pdf_has_live_text_bleed_and_no_images(self):
         b = self.p.pdf()
         self.assertTrue(b.startswith(b'%PDF-1.6'))

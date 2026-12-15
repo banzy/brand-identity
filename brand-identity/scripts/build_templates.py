@@ -150,7 +150,10 @@ def layout_for(mode, w, h):
 
 def logo(p, x, y, w, h, variant='colour', mode='brand', align='center'):
     L = layout_for(mode, w, h)
-    return p.art(art(OUT / 'logo/svg' / f"{cfg['slug']}-{L}-{variant}.svg"), x, y, w, h, 'Logo', align, label='Logo')
+    parts = None
+    if L not in ('symbol', 'wordmark') and cfg.get('parts', {}).get('symbol') and cfg['parts'].get('wordmark'):
+        parts = {'symbol': cfg['parts']['symbol'], 'text': cfg['parts']['wordmark']}
+    return p.art(art(OUT / 'logo/svg' / f"{cfg['slug']}-{L}-{variant}.svg"), x, y, w, h, 'Logo', align, label='Logo', parts=parts)
 
 
 GRAPHIC = rel(cfg, cfg['graphic']['file']) if cfg.get('graphic') else None
@@ -658,7 +661,7 @@ lines = [f'{NAME} · editable templates', '=' * 40, '',
          '3. Placeholders', '',
          '   Names, phone numbers, addresses and legal lines are placeholders. Replace them in the Text layer.',
          '   Never retype or redraw the logo: copy it from logo/svg or from another template.',
-         '   Each logo is one group named Logo (Logo-2, Logo-3 when a piece has more than one); the graphic element is Graphic.', '',
+         '   Each logo is one group named Logo (Logo-2, Logo-3 when a piece has more than one); a logo with a name holds Logo-symbol and Logo-text, which Ungroup separates. The graphic element is Graphic.', '',
          '   Getting the fonts legally: ' + FONT_SOURCE, '',
          '4. The files', '']
 for folder, p, use in PIECES:

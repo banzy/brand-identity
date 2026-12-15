@@ -122,7 +122,8 @@ files: when a font is only on Google Fonts, ask to download it (they are usually
 `fonts.<role>.files`. Fonts with an open licence (SIL OFL, Apache, Ubuntu Font) are copied into `templates/fonts/`; the
 README says where to get them, and `fonts.<role>.source` in `brand.json` gives the official link (for IBM Plex Mono:
 https://github.com/IBM/plex, SIL OFL 1.1). Only download a font after asking the client. Each logo is one group
-named `Logo` (`Logo-2` and so on when a piece has several), the graphic element `Graphic`. `"logo_use": "symbol"` puts the symbol alone wherever the name is not required (vehicle doors,
+named `Logo` (`Logo-2` and so on when a piece has several), the graphic element `Graphic`. A logo that has a name
+next to its symbol holds two sub-groups, `Logo-symbol` and `Logo-text`, so a designer can ungroup it into its parts. `"logo_use": "symbol"` puts the symbol alone wherever the name is not required (vehicle doors,
 cards, merchandise), in the guide and the templates alike.
 
 For applications the built-in set does not cover (menus, uniforms for a clinic, trade-show stand), write

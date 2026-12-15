@@ -281,7 +281,7 @@ class Piece:
         self.items[layer].append(('path', {'segs': [('M', [(x1, y1)]), ('L', [(x2, y2)])], 'fill': 'none', 'stroke': stroke, 'sw': sw,
                                            'evenodd': False, 'alpha': 1, 'fo': 1, 'so': 1, 'join': 'miter', 'cap': 'butt', 'open': True, 'dash': dash}, None))
 
-    def art(self, art, x, y, w, h, layer='Logo', align='center', label=None):
+    def art(self, art, x, y, w, h, layer='Logo', align='center', label=None, parts=None):
         """Place an Art (SVG file) inside the box, as large as fits, keeping its shape. Returns the box used."""
         vx, vy, vw, vh = art.vb
         s = min(w / vw, h / vh)
@@ -297,6 +297,9 @@ class Piece:
             group.append(q)
         if art.unsupported:
             self.notes.append(f'{label or "art"}: {", ".join(sorted(art.unsupported))} not carried into the editable files')
+        if parts and sum(len(v) for v in parts.values()) == len(group) and len(parts) > 1:
+            # a logo with text: one group Logo that holds a sub-group per part (symbol, text), so it can be ungrouped
+            group = [(name, [group[i] for i in idx]) for name, idx in parts.items()]
         self.items[layer].append(('group', group, label))
         return ox, oy, vw * s, vh * s
 
@@ -330,7 +333,11 @@ class Piece:
                     base = re.sub(r'[^A-Za-z0-9]+', '-', (label or 'Group').split(' ')[0]).strip('-').capitalize() or 'Group'
                     seen[base] = seen.get(base, 0) + 1
                     lid = base if seen[base] == 1 else f'{base}-{seen[base]}'
-                    out.append(f'<g id="{lid}" inkscape:label="{lid}">' + ''.join(_svg_path(p) for p in data) + '</g>')
+                    if data and isinstance(data[0], tuple):
+                        inner = ''.join(f'<g id="{lid}-{n}" inkscape:label="{lid}-{n}">' + ''.join(_svg_path(q) for q in ps) + '</g>' for n, ps in data)
+                    else:
+                        inner = ''.join(_svg_path(q) for q in data)
+                    out.append(f'<g id="{lid}" inkscape:label="{lid}">' + inner + '</g>')
                 else:
                     out.append(self._svg_text(data))
             out.append('</g>')
@@ -368,7 +375,8 @@ class Piece:
         ops = [f'q {k:.6f} 0 0 {-k:.6f} 0 {H:.4f} cm']   # work in mm (or px), y downwards
         for layer in LAYERS:
             for kind, data, label in self.items[layer]:
-                paths = [data] if kind == 'path' else data if kind == 'group' else None
+                paths = [data] if kind == 'path' else (
+                    [q for g in data for q in (g[1] if isinstance(g, tuple) else [g])] if kind == 'group' else None)
                 if paths is not None:
                     for p in paths:
                         ops.append(_pdf_path(p, X, gs))
