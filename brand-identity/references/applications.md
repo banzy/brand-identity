@@ -28,6 +28,10 @@ sign, eat from, drive, or see from the street.
 | Association, culture, events | poster, programme, tickets, lanyard and badge | roll-up, merch tote, membership card |
 | Software, SaaS | slide template, help-centre or docs header, social cards, stickers | conference stand, swag (hoodie, notebook), changelog and release template |
 
+**Social post kit** (part of `social`): seven editable 4:5 posts (announcement, quote, event, photo, three carousel
+slides) and a guide page that shows them. Replace the placeholder words only with the client's real ones; never
+write a customer quote for them.
+
 **Built-in kit: restaurant** (cafés and bars too). Set `"sector": "restaurant"`: it adds `menu`, `table` and
 `uniforms` to the default applications (with your own `applications` list, name them there), with editable menu,
 menu cover, coaster, napkin band, table number, reserved card and apron prints. Ask for the current menu; never

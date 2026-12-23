@@ -5,6 +5,7 @@ import html, itertools, json, pathlib, re, shutil, sys
 import vehicles as V
 import digital
 import sectors
+import social as SOC
 from common import load_config, rel, norm, rgb, cmyk, contrast, text_on, brand_text_on, card_logo_width, die, Logo, fitted, keep_clear, clear_ratio
 
 cfg = load_config(sys.argv[1] if len(sys.argv) > 1 else die(__doc__))
@@ -621,6 +622,25 @@ def a_app():
     page('app', body, bg=TINT)
 
 
+def a_social_kit():
+    """Shows the editable posts themselves, as build_templates.py wrote them."""
+    missing = [n for n, _ in SOC.POSTS + SOC.CAROUSEL if not (OUT / f'templates/screen/{n}.png').exists()]
+    if missing:
+        die('social: run build_templates.py before build_guide.py (it needs Chrome to make screen/*.png)')
+    w = 50
+    h = w * SOC.H / SOC.W
+    body = ''
+    for y, row in ((44, SOC.POSTS), (44 + h + 14, SOC.CAROUSEL)):
+        for i, (name, key) in enumerate(row):
+            x = 18 + i * (w + 4)
+            body += box(x, y, w, h, img(f'templates/screen/{name}.png', 'width:100%;height:100%;display:block'), f'border:.25mm solid {LINE}')
+            body += cap(x, y + h + 2, T[key], w)
+    rules = ''.join(f'<p style="margin:0 0 4mm"><b style="color:{DARK}">{T[k]}</b><br>{T[k + "_rule"]}</p>'
+                    for k in ('feed_one', 'feed_rhythm', 'feed_photo', 'feed_words'))
+    body += box(236, 44, 43, 150, rules)
+    page('social_kit', body)
+
+
 def a_signage():
     glass = ''.join(box(x, 36, 36, 62, '', 'background:linear-gradient(135deg,#cdd8ea,#eef2f9 45%,#c3cfe4);border:1.2mm solid #50546a') for x in (10, 52, 94))
     fascia = box(0, 0, 140, 28, place(30, 4, 80, 20, LOCKUP, 'reversed'), f'background:{DARK}') + glass + box(0, 100, 140, 6, '', 'background:#9a9ba4')
@@ -1063,6 +1083,8 @@ for a in APPS:
     if a not in APP_FNS:
         die(f'unknown application {a!r}; choose from {sorted(APP_FNS)} or use custom_pages')
     APP_FNS[a]()
+    if a == 'social':
+        a_social_kit()
 for custom in cfg.get('custom_pages', []):
     title = custom['title']
     T['t_' + custom['key']] = title

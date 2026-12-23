@@ -16,6 +16,9 @@ vector ("vectorise this logo") and it stops there.
 **It offers a choice first.** After a short audit it builds two or three creative directions, one page each, around
 your unchanged logo; you pick one and the identity is produced from it.
 
+**It gives you next week's posts.** Seven editable social templates (announcement, quote, event, photo and a
+three-slide carousel) on one margin and type scale.
+
 **It knows a restaurant needs a menu.** With `"sector": "restaurant"` it adds a menu, table items and aprons,
 editable, using your dishes and prices.
 
