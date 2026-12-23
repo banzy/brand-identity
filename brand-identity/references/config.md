@@ -3,6 +3,9 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
 
 ```jsonc
 {
+  "sector": "restaurant",   // adds menu, table and uniforms pages and templates; also cafés and bars
+  "menu": {"sections": [{"title": "", "items": [{"name": "", "desc": "", "price": ""}]}], "note": ""},   // the client's own; placeholders if absent
+  "wayfinding": [""],   // the client's own sign words, at most five
   "audit": {}, "directions": [],   // the creative stage before production: see creative-process.md
   "directives": ["optional extra instructions from the client, in their own words; binding, checked in review"],
   "name": "Brand", "tagline": "", "web": "example.com", "language": "en", "version": "0.1",

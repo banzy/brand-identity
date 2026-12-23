@@ -28,7 +28,12 @@ sign, eat from, drive, or see from the street.
 | Association, culture, events | poster, programme, tickets, lanyard and badge | roll-up, merch tote, membership card |
 | Software, SaaS | slide template, help-centre or docs header, social cards, stickers | conference stand, swag (hoodie, notebook), changelog and release template |
 
-Sector pages have no built-in template unless the guide script has an `a_<name>` function for them. Until one
+**Built-in kit: restaurant** (cafés and bars too). Set `"sector": "restaurant"`: it adds `menu`, `table` and
+`uniforms` to the default applications (with your own `applications` list, name them there), with editable menu,
+menu cover, coaster, napkin band, table number, reserved card and apron prints. Ask for the current menu; never
+invent dishes, prices or allergens.
+
+Other sector pages have no built-in template unless the guide script has an `a_<name>` function for them. Until one
 exists, write the page as a `custom_pages` entry from the brand's own colours, type and graphic element, and check
 it like any other page. Do not stretch a template made for another application to fit.
 
