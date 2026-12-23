@@ -16,6 +16,9 @@ vector ("vectorise this logo") and it stops there.
 **It offers a choice first.** After a short audit it builds two or three creative directions, one page each, around
 your unchanged logo; you pick one and the identity is produced from it.
 
+**It stays editable.** Everything the guide shows comes as a vector file with live text, and the logos in Word and
+PowerPoint are vector too. Only photos, video, favicons and the email signature are bitmaps.
+
 **It moves.** A short logo intro as MP4, GIF and web SVG, built from your own logo and graphic element, with the
 timing and rules written down. The logo is never redrawn or stretched.
 
