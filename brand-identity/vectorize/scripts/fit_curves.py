@@ -361,7 +361,8 @@ def split_runs(points, args):
         elif geo.classify(run, False, 2.0 * diagonal_of(loop), STEP) is not None:
             runs.append({"points": run, "closed": False, "straight": False, "join": "corner"})   # an arc: keep whole
         else:
-            runs += split_at_spans(run, straight_spans(run, False, args, tolerance), args, "corner")
+            spans = reach_corners(run, straight_spans(run, False, args, tolerance))
+            runs += split_at_spans(run, spans, args, "corner")
     return loop, tolerance, runs
 
 
@@ -451,6 +452,33 @@ def merge_spans(points, spans, closed, args, min_bend=15.0):
             changed = True
             break
     return sorted(spans)
+
+
+STUB = 6.0        # pixels: a leftover this short between a straight stretch and a corner may belong to the edge
+STUB_OFFSET = 0.6  # pixels it may stray from that edge's line and still belong to it
+
+
+def reach_corners(run, spans):
+    """Extend a straight stretch to the run's end (a corner) when only a scrap of its own edge is left over.
+
+    The stretch search stops a few pixels short of a corner. Left alone, the scrap becomes a tiny segment
+    of its own, bent by smoothing, and the corner gets two anchors. A scrap that leaves the edge's line
+    (a real chamfer or a turn) is kept.
+    """
+    spans = list(spans)
+    for at_start in (True, False):
+        if not spans:
+            break
+        k = 0 if at_start else len(spans) - 1
+        a, b = spans[k]
+        scrap = run[:a + 1] if at_start else run[b:]
+        if not 1 < len(scrap) <= STUB / STEP + 1:
+            continue
+        middle, direction = fit_line(run[a:b + 1])
+        offset = np.abs((scrap[:, 0] - middle[0]) * direction[1] - (scrap[:, 1] - middle[1]) * direction[0])
+        if offset.max() <= STUB_OFFSET:
+            spans[k] = (0, b) if at_start else (a, len(run) - 1)
+    return spans
 
 
 def split_at_spans(run, spans, args, last_join):
