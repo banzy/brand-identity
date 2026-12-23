@@ -33,6 +33,7 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
   "charset": "optional specimen for non-Latin or accented languages",
 
   "graphic": {"file": "graphic.svg", "file_on_dark": "graphic-dark.svg", "rule": "How to use it."},
+  "art_direction": "classic",      // how the graphic element is composed: classic (default), bold, corner; see design-principles.md
   "photos": [],                    // licensed files only; the first two also back reversed-logo examples
   "logo_use": "lockup",            // or "symbol": the symbol alone wherever the name is not required (doors, cards, merch)
   "templates": true,               // false skips build_templates.py (editable SVG/PDF, Word, PowerPoint, swatches)

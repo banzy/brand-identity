@@ -106,6 +106,10 @@ For products with a screen, add `digital` (colour roles): the guide then gets a 
 from the palette, and a design-tokens file is written (`references/digital-system.md`). For photography,
 illustration, icons and motion rules see `references/imagery.md`.
 
+**Choose the art direction** before producing: run `scripts/compare_styles.py brand.json`, look at
+`checks/styles.png`, and offer the client the three with your recommendation (`references/design-principles.md`,
+Art direction). Set `art_direction` in `brand.json`; `classic` is the default.
+
 ### 4. Produce
     python3 <skill>/scripts/logo_package.py brand.json
     python3 <skill>/scripts/build_site.py brand.json     # always, before the guide, which shows its screenshots

@@ -180,6 +180,18 @@ body += (f'<footer class="site-footer"><div class="wrap foot"><img src="{foot_sr
          f'<ul class="foot-links">{nav}{social}</ul>'
          f'<p>{esc(W.get("footer") or ("© " + __import__("datetime").date.today().strftime("%Y") + " " + cfg["name"]))}</p></div></footer>\n')
 
+import styles
+direction = styles.name_of(cfg) if graphic and not photo else 'classic'
+# the same art direction on screen: the graphic element leaves its column and runs off the edges of the hero
+art_css = {
+    'classic': '',
+    'bold': '''
+@media (min-width:56rem){.hero{position:relative} .hero-art{position:absolute;inset:0 0 0 56%;margin:0}
+.hero-art img{width:100%;height:100%;min-height:0;object-fit:cover;object-position:left top}}''',
+    'corner': '''
+@media (min-width:56rem){.hero{position:relative} .hero-art{position:absolute;inset:30% 0 0 62%;margin:0;overflow:visible}
+.hero-art img{width:120%;max-width:none;height:auto;min-height:0;object-fit:fill}}''',
+}[direction]
 photo_css = (f'.hero{{background:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.62)),url("{photo}") center/cover}}' if photo else '')
 CSS = f"""{font_css}:root{{--dark:{DARK};--primary:{PRIMARY};--tint:{TINT};--ink:{INK};--link:{link};--accent:{accent_light};--accent-dark:{accent_dark};
 --on-dark:{text_on(DARK)};--on-primary:{brand_text_on(PRIMARY, DARK)};--hf:{HF};--bf:{BF};--wrap:72rem;--gap:clamp(1rem,3vw,2rem)}}
@@ -231,7 +243,7 @@ nav a{{color:var(--ink);text-decoration:none;font-weight:500;padding:.5rem 0;dis
 @media (min-width:40rem){{.details li{{grid-template-columns:7rem 1fr;gap:1rem;align-items:baseline}}}}
 .site-footer{{background:var(--dark);color:var(--on-dark);padding:2.5rem 0}}
 .site-footer a{{color:inherit}}
-.foot{{display:grid;gap:1.25rem}} .foot-links{{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;list-style:none;margin:0;padding:0}} .foot p{{margin:0;font-size:.875rem;opacity:.85}}
+.foot{{display:grid;gap:1.25rem}} .foot-links{{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;list-style:none;margin:0;padding:0}} .foot p{{margin:0;font-size:.875rem;opacity:.85}}{art_css}
 """
 (SITE / 'styles.css').write_text(CSS)
 
