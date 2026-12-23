@@ -302,6 +302,32 @@ def documents():
     text(p, 20, 274, T['legal'], 7, colour=GREY)
 
 
+def campaign(p, kind, m, top):
+    """Logo, one headline and the graphic element, sized from the piece."""
+    unit = 'px' if p.unit == 'px' else 'mm'
+    p.rect(0, 0, p.w, p.h, DARK, bleed=bool(p.bleed))
+    logo(p, m, top, p.w * .5, p.h * .12, 'reversed', 'brand', 'left top')
+    words, width = TAG or NAME, p.w - 2 * m
+    size = p.w * (.11 if unit == 'px' else .3)          # px, or points on a millimetre page
+    while size > 12:
+        lines = wrap(words, width, 'heading', size, unit)
+        if len(lines) <= 3 and all(len(wrap(w, width, 'heading', size, unit)) == 1 for w in words.split()):
+            f = font('heading', 700)
+            if not f or all(f.adv(line) * (size if unit == 'px' else size / E.PT) <= width for line in lines):
+                break
+        size *= .95
+    y = top + p.h * .2
+    leading = size * 1.1 / (1 if unit == 'px' else E.PT)
+    text(p, m, y, lines, size, 'heading', text_on(DARK), leading=1.1)
+    text(p, m, y + leading * len(lines) + m * .4, WEB, size * .28, colour=text_on(DARK))
+    if GRAPHIC:
+        composed(p, styles.campaign(cfg, kind), True)
+
+
+def poster():
+    campaign(piece('print', 'poster-a3', 297, 420, 'Poster A3 · 297 × 420 mm (also scales to A2 and A1)'), 'poster', 24, 24)
+
+
 def social():
     px = lambda name, w, h, use: piece('screen', name, w, h, use, 'px')
     p = px('social-post', 1080, 1080, 'Social post · 1080 × 1080 px')
@@ -315,6 +341,7 @@ def social():
          text_on(DARK) if comp else brand_text_on(PRIMARY, DARK, 3), leading=1.15)
     if comp:
         composed(p, comp, True)
+    campaign(px('story', 1080, 1920, 'Story · 1080 × 1920 px (keep the top and bottom 250 px free of words)'), 'story', 90, 260)
     p = px('profile-picture', 400, 400, 'Profile picture · 400 × 400 px (platforms crop it to a circle)')
     p.rect(0, 0, 400, 400, norm(C.get('icon_bg', DARK)))        # the app icon's colours, as the guide shows it
     logo(p, 90, 90, 220, 220, cfg.get('icon_variant', 'reversed'), 'symbol')
@@ -417,6 +444,8 @@ BUILDERS = {'stationery': stationery, 'envelopes': envelopes, 'documents': docum
 for a in APPS:
     if a in BUILDERS:
         BUILDERS[a]()
+
+poster()
 
 notes = []
 for folder, p, use in PIECES:
@@ -767,8 +796,9 @@ def font_css():
 
 def shot(svg_path, png_path, w, h):
     page = pathlib.Path(tempfile.mkdtemp()) / 'p.html'
-    page.write_text(f'<!doctype html><style>{font_css()}html,body{{margin:0}}img,object{{display:block}}</style>'
-                    f'<object data="{svg_path.as_uri()}" type="image/svg+xml" width="{w}" height="{h}"></object>')
+    page.write_text(f'<!doctype html><style>{font_css()}html,body{{margin:0}}svg{{display:block;width:{w}px;height:{h}px}}</style>'
+                    # inline, not <object>: an embedded SVG document does not see the page's @font-face
+                    + re.sub(r'^<\?xml[^>]*>\s*', '', svg_path.read_text()))
     subprocess.run([CHROME, '--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
                     '--virtual-time-budget=3000', f'--screenshot={png_path}', f'--window-size={w},{h}', page.as_uri()],
                    capture_output=True, timeout=120)

@@ -43,6 +43,12 @@ class Styles(unittest.TestCase):
         self.assertGreaterEqual(y, 40)
         self.assertIsNone(styles.place_graphic(comp, 85, 55, 2.4, avoid=[(0, 0, 85, 55)]))
 
+    def test_campaign_formats_are_composed_in_every_style(self):
+        for style in styles.STYLES:
+            for piece in styles.KEY:
+                comp = styles.campaign({'graphic': {'file': 'g.svg'}, 'art_direction': style}, piece)
+                self.assertIn(comp['graphic'][0], ('band', 'side', 'corner'), (style, piece))
+
 
 if __name__ == '__main__':
     unittest.main()

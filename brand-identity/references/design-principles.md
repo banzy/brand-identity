@@ -35,6 +35,12 @@ compete with the logo. Never a distorted copy of the whole logo.
 
 **Photography and tone**: follow the audience, not fashion. Skip the page if there are no licensed photos.
 
+## Key visual and campaign formats
+The guide shows the identity working, not only its parts: a key visual (poster, story, billboard), the stationery
+laid out together, and posters on a wall. All use one headline (the tagline, eight words or fewer), the logo once
+and the graphic element large. A poster (`print/poster-a3`) and a story (`screen/story`) are supplied as editable
+files. Look at these pages first: if they are weak, the system is, however tidy the specification pages are.
+
 ## Art direction
 Decide how the graphic element behaves, from the mark's character and the business, not from taste:
 

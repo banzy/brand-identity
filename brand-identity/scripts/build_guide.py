@@ -222,6 +222,13 @@ def p_idea():
         die('content.idea is required: 1-3 entries explaining what the mark is made of')
     w = (261 - 6 * (len(items) - 1)) / len(items)
     body = ''
+    if len(items) == 1:
+        it = items[0]
+        art_ = asset(it['image']) if it.get('image') else src(it.get('layout', SYM))
+        body = box(18, 44, 170, 146, '', f'background:{TINT};border-radius:2mm')
+        body += box(48, 69, 110, 96, img(art_, 'width:100%;height:100%;object-fit:contain'))
+        body += txt(198, 44, 81, it['title'], 20, weight=700, font=HF) + txt(198, 62, 81, it['text'], 12, GREY)
+        items = []
     for i, it in enumerate(items):
         x = 18 + i * (w + 6)
         body += box(x, 55, w, 80, '', f'background:{TINT};border-radius:2mm')
@@ -355,10 +362,18 @@ def p_palette():
     body = ''
     if main:
         w = (261 - 3 * (len(main) - 1)) / len(main)
-        body += ''.join(swatch(18 + i * (w + 3), 48, w, 80 if rest else 118, s, True) for i, s in enumerate(main))
+        body += ''.join(swatch(18 + i * (w + 3), 48, w, 66 if rest else 98, s, True) for i, s in enumerate(main))
     if rest:
         w = (261 - 3 * (len(rest) - 1)) / len(rest)
-        body += ''.join(swatch(18 + i * (w + 3), 132, w, 38, s, False) for i, s in enumerate(rest))
+        body += ''.join(swatch(18 + i * (w + 3), 117, w, 34, s, False) for i, s in enumerate(rest))
+    parts = [(TINT if TINT != DARK else '#ffffff', 60, T['ratio_ground']), (DARK, 30, T['ratio_dark']), (PRIMARY, 10, T['ratio_accent'])]
+    body += txt(18, 155, 120, f'<b>{T["ratio"]}</b>', 8)
+    x = 18
+    for colour, share, label in parts:
+        w = 261 * share / 100
+        body += box(x, 160, w, 11, f'{share}% {label}', f'background:{colour};color:{text_on(colour)};font:700 7pt/11mm {BF};'
+                    f'padding-left:2.5mm;border:.25mm solid {LINE};white-space:nowrap;overflow:hidden')
+        x += w
     body += cap(18, 176, content.get('palette_note', ''), 125) + cap(154, 176, T['cmyk_note'] + ' (white / black)', 125)
     page('palette', body, content.get('leads', {}).get('palette', ''))
 
@@ -383,9 +398,15 @@ def p_type():
 def p_graphic():
     if not GRAPHIC:
         die('graphic.file is required: design one supporting element from the shapes in this logo')
-    body = box(18, 48, 128, 100, '', f'background:{TINT};border-radius:2mm') + graphic(26, 56, 112, 84)
-    body += box(151, 48, 128, 100, '', f'background:{DARK};border-radius:2mm') + graphic(159, 56, 112, 84, True)
-    body += txt(18, 156, 261, cfg['graphic'].get('rule', ''), 10, GREY)
+    body = box(18, 46, 128, 62, '', f'background:{TINT};border-radius:2mm') + graphic(26, 52, 112, 50)
+    body += box(151, 46, 128, 62, '', f'background:{DARK};border-radius:2mm') + graphic(159, 52, 112, 50, True)
+    body += txt(18, 112, 261, cfg['graphic'].get('rule', ''), 10, GREY)
+    vb = Logo(OUT / GRAPHIC_DARK).vb
+    for i, (key, spot) in enumerate((('use_whole', None), ('use_crop', ('corner', .3, .2)), ('use_edge', ('band', 0, .55)))):
+        x, w, h = 18 + i * 88.5, 84, 52
+        r = styles.place_graphic({'graphic': spot}, w, h, vb[2] / vb[3]) if spot else fitted((12, 12, 60, 28), vb[2] / vb[3])
+        body += box(x, 122, w, h, graphic(*r, True) if r else '', f'background:{DARK};overflow:hidden;border-radius:2mm')
+        body += txt(x, 177, w, f'<b>{T[key]}</b><br>{T[key + "_rule"]}', 8, GREY)
     page('graphic', body)
 
 
@@ -400,8 +421,77 @@ def p_photo():
     page('photo', body, content.get('leads', {}).get('photo', ''))
 
 
+# ---- the brand at work -----------------------------------------------------
+def headline_size(width, text, largest, lines=3):
+    """A point size at which the headline sets in about that many lines and its longest word fits the width (mm)."""
+    em = .353 * .56                                   # mm per point per character, a safe average
+    longest = max(len(w) for w in text.split())
+    return round(min(largest, width / (longest * em), width * lines / (len(text) * em * 1.1)), 1)
+
+
+def campaign_face(kind, W, H, ground='dark'):
+    """A poster, story or billboard: logo, one headline, the graphic element. Every size follows from W and H."""
+    text = TAG or NAME
+    dark = ground == 'dark'
+    ink = text_on(DARK) if dark else DARK
+    m = min(W, H) * .09
+    if kind == 'billboard':
+        lw, lh, width, top = W * .34, H * .2, W * .55, H * .42
+        size = headline_size(width, text, H * .55, 2)
+    else:
+        lw, lh, width, top = W * .5, H * (.14 if kind == 'poster' else .1), W - 2 * m, H * (.25 if kind == 'poster' else .2)
+        size = headline_size(width, text, W * .3)
+    mark = (brand_layout(lw / lh), (m, m, lw, lh))
+    n = max(1, -(-len(text) * size * .353 * .56 // width))
+    words = [(m, top, width, n * size * .353 * 1.15), (m, top + n * size * .353 * 1.15, width, m)]
+    body = place(*mark[1], mark[0], 'reversed' if dark else 'colour', 'left top')
+    if GRAPHIC:
+        body += composed(styles.campaign(cfg, kind), 0, 0, W, H, dark, [mark], words)
+    body += txt(m, top, width, text, size, ink, 700, HF, 'line-height:1.08;text-wrap:balance')
+    if kind != 'billboard':
+        body += txt(m, words[1][1] + m * .25, width, WEB, max(4.5, size * .28), ink)
+    return body
+
+
+def p_keyvisual():
+    body = (paper(18, 46, 96, 136, campaign_face('poster', 96, 136), DARK) + cap(18, 185, T['poster'], 96)
+            + paper(120, 46, 76.5, 136, campaign_face('story', 76.5, 136, 'tint'), TINT) + cap(120, 185, T['story'], 76.5)
+            + paper(203, 46, 76, 38, campaign_face('billboard', 76, 38), DARK) + cap(203, 87, T['billboard'], 76))
+    rules = ''.join(f'<p style="margin:0 0 4mm"><b style="color:{DARK}">{T[k]}</b><br>{T[k + "_rule"]}</p>'
+                    for k in ('kv_headline', 'kv_logo', 'kv_graphic', 'kv_space'))
+    body += box(203, 100, 76, 82, rules)
+    page('keyvisual', body)
+
+
+def laid(x, y, w, h, inner, turn=0, bg='#fff', radius=0):
+    """A printed piece lying or hanging: turned a little, with a soft shadow."""
+    return box(x, y, w, h, inner, f'background:{bg};overflow:hidden;transform:rotate({turn}deg);border-radius:{radius}mm;'
+               'box-shadow:0 1mm 2mm rgba(0,0,0,.14),0 5mm 12mm rgba(0,0,0,.2)')
+
+
+def p_inuse():
+    front, back, sheet = stationery_faces()
+    body = ''
+    if 'envelopes' in APPS:
+        dl, _, folder = envelope_faces()
+        body += laid(190, 13, 98, 138, folder, 4, DARK) + laid(12, 114, 121, 60.5, dl, -5)
+    # nothing lies over a logo or a headline
+    body += laid(90, 34, 105, 148.5, sheet, -2) + laid(11, 26, 85, 55, front, -8, DARK) + laid(204, 150, 85, 55, back, 6)
+    page('inuse', body, '', bg=TINT, head=False, folio=False)
+
+
+def p_street():
+    wall = box(0, 0, 297, 168, '', 'background:linear-gradient(160deg,#dcd8d1,#c6c1b8)')
+    wall += box(0, 168, 297, 42, '', 'background:linear-gradient(#8d8a85,#a5a19b)')
+    wall += laid(24, 22, 88, 124.5, campaign_face('poster', 88, 124.5), 0, DARK)
+    wall += laid(122, 22, 88, 124.5, campaign_face('poster', 88, 124.5, 'tint'), 0, TINT)
+    screen = box(2, 2, 62, 110, campaign_face('story', 62, 110), f'background:{DARK};overflow:hidden;border-radius:5mm')
+    wall += laid(218, 62, 66, 114, screen, 0, '#14161a', 7)
+    page('street', wall, '', head=False, folio=False)
+
+
 # ---- applications ----------------------------------------------------------
-def a_stationery():
+def stationery_faces():
     card = dict(styles.composition(cfg, 'card') or {}) or None
     mark, spot = composed_logo(card, 85, 55, (14, 12, 57, 28), 'reversed')
     front = mark + (composed(card, 0, 0, 85, 55, True, [spot]) if card else graphic_near((14, 12, 57, 28), 55, 36, 28, 18, True))
@@ -414,12 +504,17 @@ def a_stationery():
              + lines(12, 68, 81, 8) + txt(12, 100, 60, f'{T["regards"]}<br><br><b>{T["person"]}</b><br>{T["role"]}', 6.5)
              + txt(12, legal_y, 70, T['legal'], 5, GREY)
              + (composed(sheet_comp, 0, 0, 105, 148.5, words=[(10, legal_y - 2, 45, 6)]) if sheet_comp else graphic(76, 128, 25, 18)))
+    return front, back, sheet
+
+
+def a_stationery():
+    front, back, sheet = stationery_faces()
     body = (paper(18, 50, 85, 55, front, DARK) + paper(32, 115, 85, 55, back) + cap(18, 176, T['business_card'], 110)
             + paper(165, 44, 105, 148.5, sheet) + cap(130, 150, T['letterhead'], 32))
     page('stationery', body, bg=TINT)
 
 
-def a_envelopes():
+def envelope_faces():
     env = styles.composition(cfg, 'envelope')
     dl = (place(8, 7, 34, 15, None, pos='left top') + txt(8, 25, 50, T['address'], 5.5, GREY) + box(68, 28, 44, 18, '', f'border:.3mm dashed {LINE}')
           + (composed(env, 0, 0, 121, 60.5, words=[(6, 5, 60, 25), (66, 26, 48, 22)]) if env else graphic(4, 38, 30, 20)))
@@ -429,6 +524,11 @@ def a_envelopes():
     folder = (place(12, 14, 62, 30, None, 'reversed', 'left top')
               + (composed(fc, 0, 0, 98, 138, True, words=[(10, 12, 66, 34), (10, tag_y - 2, 80, 26)]) if fc else graphic(30, 55, 68, 50, True))
               + txt(12, tag_y, 76, TAG, 16, text_on(DARK), 700, HF) + txt(12, tag_y + 18, 70, WEB, 8, text_on(DARK)))
+    return dl, c5, folder
+
+
+def a_envelopes():
+    dl, c5, folder = envelope_faces()
     body = (paper(18, 48, 121, 60.5, dl) + cap(18, 111, T['env_dl'], 121) + paper(18, 120, 121, 63, c5, PRIMARY) + cap(18, 186, T['env_c5'], 121)
             + paper(162, 46, 98, 138, folder, DARK) + cap(162, 187, T['folder'], 98))
     page('envelopes', body, bg=TINT)
@@ -891,7 +991,7 @@ templates/swatches/ .ase palette"""
 p_cover()
 CORE = ([p_idea] + ([p_strategy] if cfg.get('strategy') else []) + ([p_voice] if cfg.get('voice') else [])
         + [p_primary, p_construction, p_space, p_variants, p_colourv, p_misuse, p_palette] + ([p_contrast] if 'digital' in cfg else [])
-        + [p_type, p_graphic, p_photo])
+        + [p_type, p_graphic, p_photo, p_keyvisual])
 for fn in CORE:
     fn()
 APP_FNS = {n[2:]: f for n, f in list(globals().items()) if n.startswith('a_')}
@@ -903,6 +1003,9 @@ for custom in cfg.get('custom_pages', []):
     title = custom['title']
     T['t_' + custom['key']] = title
     page(custom['key'], rel(cfg, custom['file']).read_text(), custom.get('lead', ''))
+if 'stationery' in APPS:
+    p_inuse()
+p_street()
 p_handover()
 
 # contents page goes second, so every later folio shifts by one

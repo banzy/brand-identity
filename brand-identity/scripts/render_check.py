@@ -17,7 +17,8 @@ base = [chrome, '--headless=new', '--disable-gpu', '--virtual-time-budget=15000'
 
 names = [pathlib.Path(p).name for p in (cfg.get('graphic', {}).get('file'), cfg.get('graphic', {}).get('file_on_dark')) if p]
 PROBE = f'<script>const GRAPHICS={json.dumps(["/" + n for n in names])}</script>' + """<script>window.addEventListener('load',()=>document.fonts.ready.then(()=>{const out=[];
-const mm=96/25.4,skip=['misuse','space','construction'];
+const mm=96/25.4,skip=['misuse','space','construction','inuse'];   // inuse: sheets overlap on purpose
+
 const drawn=i=>{const r=i.getBoundingClientRect();if(!i.naturalWidth)return {l:r.left,t:r.top,r:r.right,b:r.bottom};
  const k=Math.min(r.width/i.naturalWidth,r.height/i.naturalHeight),w=i.naturalWidth*k,h=i.naturalHeight*k,p=getComputedStyle(i).objectPosition.split(' ').map(v=>parseFloat(v)/100);
  const l=r.left+(r.width-w)*p[0],t=r.top+(r.height-h)*p[1];return {l,t,r:l+w,b:t+h}};
