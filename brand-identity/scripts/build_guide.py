@@ -55,6 +55,9 @@ GRAPHIC = asset(cfg['graphic']['file']) if cfg.get('graphic') else None
 GRAPHIC_DARK = asset(cfg['graphic'].get('file_on_dark', cfg['graphic']['file'])) if GRAPHIC else None
 
 
+import styles
+
+
 # ---- fonts ----------------------------------------------------------------
 def fonts():
     css, links, fam = '', '', {}
@@ -141,6 +144,33 @@ def graphic_near(logo_zone, x, y, w, h, dark=False):
     return graphic(*zone, dark) if zone else ''
 
 
+def composed(comp, x, y, w, h, dark=False, logos=(), words=()):
+    """The art direction's graphic element inside a mockup at (x, y, w, h) on the page, cut at the mockup's edges.
+    logos: (layout, box) pairs and words: boxes, both relative to the mockup."""
+    avoid = []
+    for layout, box_ in logos:
+        r = fitted(box_, man['layouts'][layout]['aspect'])
+        if comp.get('left_top'):
+            r = (box_[0], box_[1], r[2], r[3])
+        g = clear_ratio(cfg, man, layout) * r[3]
+        avoid.append((r[0] - g, r[1] - g, r[2] + 2 * g, r[3] + 2 * g))
+    vb = Logo(OUT / (GRAPHIC_DARK if dark else GRAPHIC)).vb
+    r = styles.place_graphic(comp, w, h, vb[2] / vb[3], avoid + list(words))
+    if not r:
+        return ''
+    return box(x, y, w, h, graphic(*r, dark), 'overflow:hidden')
+
+
+def composed_logo(comp, W, H, classic, variant, pos='center'):
+    """(html, (layout, box)) for a mockup's logo, where the art direction moves it."""
+    if comp and 'logo' in comp:
+        fx, fy, fw, fh = comp['logo']
+        classic, pos = (fx * W, fy * H, fw * W, fh * H), 'left top'
+        comp['left_top'] = True
+    layout = brand_layout(classic[2] / classic[3])
+    return place(*classic, layout, variant, pos), (layout, classic)
+
+
 def photo(x, y, w, h, i, extra=''):
     if PHOTOS:
         return box(x, y, w, h, '', f'background:url({PHOTOS[i % len(PHOTOS)]}) center/cover;{extra}')
@@ -176,7 +206,9 @@ def page(key, body, lead=None, bg='#fff', listed=True, head=True, folio=True):
 
 # ---- core pages ------------------------------------------------------------
 def p_cover():
-    body = graphic(150, 90, 129, 100, True) + place(18, 18, 110, 32, LOCKUP, 'reversed', 'left top')
+    comp = styles.composition(cfg, 'cover')
+    art_ = composed(comp, 0, 0, 297, 210, True) if comp else graphic(150, 90, 129, 100, True)
+    body = art_ + place(18, 18, 110, 32, LOCKUP, 'reversed', 'left top')
     # keep hyphenated words whole in the big headline
     headline = re.sub(r'(\S+-\S+)', r'<span style="white-space:nowrap">\1</span>', TAG or NAME)
     body += txt(18, 100, 128 if GRAPHIC else 150, headline, 38, text_on(DARK), 700, HF, 'line-height:1.05')
@@ -370,22 +402,33 @@ def p_photo():
 
 # ---- applications ----------------------------------------------------------
 def a_stationery():
-    front = place(14, 12, 57, 28, None, 'reversed') + graphic_near((14, 12, 57, 28), 55, 36, 28, 18, True)
+    card = dict(styles.composition(cfg, 'card') or {}) or None
+    mark, spot = composed_logo(card, 85, 55, (14, 12, 57, 28), 'reversed')
+    front = mark + (composed(card, 0, 0, 85, 55, True, [spot]) if card else graphic_near((14, 12, 57, 28), 55, 36, 28, 18, True))
+    sheet_comp = styles.composition(cfg, 'letterhead')
+    legal_y = 131 if sheet_comp and sheet_comp['graphic'][0] == 'band' else 137
     back = (place(79 - (bw := 14 if SYM == 'symbol' else card_logo_width(cfg, SYM)), 6, bw, 14, SYM, pos='center' if SYM == 'symbol' else 'right top') + txt(7, 7, 55, T['person'], 11, weight=700, font=HF) + txt(7, 13, 55, T['role'], 7.5, GREY)
             + txt(7, 33, 70, f'{PHONE}<br>{EMAIL}<br>{WEB}<br>{T["address"]}', 7, GREY))
     sheet = (place(12, 10, 36, 16, LOCKUP, pos='left top') + txt(62, 11, 32, f'{WEB}<br>{T["address"]}', 5.5, GREY, extra='text-align:right')
              + txt(12, 37, 70, f'{T["client"]}<br>{T["address"]}<br><br><b>{T["subject"]}</b><br><br>{T["dear"]}', 6.5)
              + lines(12, 68, 81, 8) + txt(12, 100, 60, f'{T["regards"]}<br><br><b>{T["person"]}</b><br>{T["role"]}', 6.5)
-             + txt(12, 137, 70, T['legal'], 5, GREY) + graphic(76, 128, 25, 18))
+             + txt(12, legal_y, 70, T['legal'], 5, GREY)
+             + (composed(sheet_comp, 0, 0, 105, 148.5, words=[(10, legal_y - 2, 45, 6)]) if sheet_comp else graphic(76, 128, 25, 18)))
     body = (paper(18, 50, 85, 55, front, DARK) + paper(32, 115, 85, 55, back) + cap(18, 176, T['business_card'], 110)
             + paper(165, 44, 105, 148.5, sheet) + cap(130, 150, T['letterhead'], 32))
     page('stationery', body, bg=TINT)
 
 
 def a_envelopes():
-    dl = place(8, 7, 34, 15, None, pos='left top') + txt(8, 25, 50, T['address'], 5.5, GREY) + box(68, 28, 44, 18, '', f'border:.3mm dashed {LINE}') + graphic(4, 38, 30, 20)
+    env = styles.composition(cfg, 'envelope')
+    dl = (place(8, 7, 34, 15, None, pos='left top') + txt(8, 25, 50, T['address'], 5.5, GREY) + box(68, 28, 44, 18, '', f'border:.3mm dashed {LINE}')
+          + (composed(env, 0, 0, 121, 60.5, words=[(6, 5, 60, 25), (66, 26, 48, 22)]) if env else graphic(4, 38, 30, 20)))
     c5 = place(45, 14, 31, 31, SYM, 'white')
-    folder = place(12, 14, 62, 30, None, 'reversed', 'left top') + graphic(30, 55, 68, 50, True) + txt(12, 108, 76, TAG, 16, text_on(DARK), 700, HF) + txt(12, 126, 70, WEB, 8, text_on(DARK))
+    fc = styles.composition(cfg, 'folder')
+    tag_y = 53 if fc else 108
+    folder = (place(12, 14, 62, 30, None, 'reversed', 'left top')
+              + (composed(fc, 0, 0, 98, 138, True, words=[(10, 12, 66, 34), (10, tag_y - 2, 80, 26)]) if fc else graphic(30, 55, 68, 50, True))
+              + txt(12, tag_y, 76, TAG, 16, text_on(DARK), 700, HF) + txt(12, tag_y + 18, 70, WEB, 8, text_on(DARK)))
     body = (paper(18, 48, 121, 60.5, dl) + cap(18, 111, T['env_dl'], 121) + paper(18, 120, 121, 63, c5, PRIMARY) + cap(18, 186, T['env_c5'], 121)
             + paper(162, 46, 98, 138, folder, DARK) + cap(162, 187, T['folder'], 98))
     page('envelopes', body, bg=TINT)
@@ -398,7 +441,9 @@ def a_documents():
            + f'<table class="abs" style="left:10mm;top:52mm;width:85mm"><tr><td><b>{T["description"]}</b></td><td>{T["qty"]}</td><td>{T["amount"]}</td></tr>{rows}</table>'
            + box(52, 92, 43, 11, f'{T["total"]} &nbsp; 00.00', f'background:{TINT};font:700 8pt {HF};padding:3mm;text-align:right')
            + txt(10, 112, 80, T['sample'], 26, '#c9cad1', 700, HF, 'transform:rotate(-16deg)') + txt(10, 137, 85, T['legal'], 5, GREY))
-    s1 = place(9, 8, 40, 16, None, 'reversed', 'left top') + txt(9, 33, 80, T['slide_title'], 20, text_on(DARK), 700, HF) + graphic(76, 38, 50, 32, True)
+    sc = styles.composition(cfg, 'slide')
+    s1 = (place(9, 8, 40, 16, None, 'reversed', 'left top') + (composed(sc, 0, 0, 128, 72, True, words=[(7, 6, 44, 20), (7, 31, 82, 12)]) if sc else '')
+          + txt(9, 33, 80, T['slide_title'], 20, text_on(DARK), 700, HF) + ('' if sc else graphic(76, 38, 50, 32, True)))
     bars = ''.join(box(10 + i * 13, 62 - v, 9, v, '', f'background:{PRIMARY if i == 3 else TINT}') for i, v in enumerate([14, 21, 27, 38]))
     s2 = txt(9, 8, 100, T['slide_two'], 12, weight=700, font=HF) + place(114, 6, 9, 9, SYM) + bars + lines(72, 34, 46, 5)
     body = paper(18, 44, 105, 148.5, inv) + paper(140, 44, 128, 72, s1, DARK) + paper(140, 121, 128, 72, s2) + cap(18, 194, T['invoice'], 40) + cap(140, 194.5, T['presentation'], 60)
@@ -444,12 +489,19 @@ def a_website():
 
 
 def a_social():
-    p1 = place(6, 6, 16, 16, SYM, 'white') + txt(6, 40, 54, TAG or NAME, 16, brand_text_on(PRIMARY, DARK, 3), 700, HF)
+    post = styles.composition(cfg, 'social')
+    if post:
+        p1 = (place(6, 6, 16, 16, SYM, 'reversed', 'left top') + txt(6, 25, 56, TAG or NAME, 14, text_on(DARK), 700, HF)
+              + composed(post, 0, 0, 66, 66, True, words=[(4, 4, 58, 37)]))
+    else:
+        p1 = place(6, 6, 16, 16, SYM, 'white') + txt(6, 40, 54, TAG or NAME, 16, brand_text_on(PRIMARY, DARK, 3), 700, HF)
     p2 = photo(0, 0, 66, 46, 1) + box(0, 46, 66, 20, '', 'background:#fff') + place(8, 49, 50, 14, None)
-    banner = place(10, 9, 60, 26, None, 'reversed', 'left') + txt(10, 38, 100, TAG, 11, text_on(DARK), 700, HF) + graphic(118, 3, 66, 48, True)
+    bc = styles.composition(cfg, 'banner')
+    banner = (place(10, 9, 60, 26, None, 'reversed', 'left') + txt(10, 38, 100, TAG, 11, text_on(DARK), 700, HF)
+              + (composed(bc, 0, 0, 189, 56, True, words=[(8, 7, 100, 40)]) if bc else graphic(118, 3, 66, 48, True)))
     site = (place(4, 3, 30, 11, None, pos='left') + box(50, 6, 13, 5, '', f'background:{PRIMARY};border-radius:1mm') + photo(0, 17, 67, 24, 0)
             + txt(4, 43, 59, TAG or NAME, 8, weight=700, font=HF))
-    body = (paper(18, 48, 66, 66, p1, PRIMARY) + paper(89, 48, 66, 66, p2) + cap(18, 116, T['post'], 100)
+    body = (paper(18, 48, 66, 66, p1, DARK if post else PRIMARY) + paper(89, 48, 66, 66, p2) + cap(18, 116, T['post'], 100)
             + box(165, 48, 60, 60, img('logo/icons/app-icon-square.svg', 'width:100%;height:100%;border-radius:50%')) + cap(165, 110, T['profile'], 60)
             + paper(18, 125, 189, 56, banner, DARK) + cap(18, 183, T['cover'], 60) + paper(212, 125, 67, 56, site) + cap(212, 183, T['website'], 67)
             + paper(232, 48, 47, 66, photo(0, 0, 47, 66, 2)))

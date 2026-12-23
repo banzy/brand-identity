@@ -24,6 +24,7 @@ cfg = load_config(sys.argv[1] if len(sys.argv) > 1 else die(__doc__))
 if cfg.get('templates') is False:
     print('templates: false in brand.json, nothing built')
     sys.exit(0)
+import styles
 SKILL = pathlib.Path(__file__).resolve().parent.parent
 OUT = cfg['_out']
 if not (OUT / 'logo/manifest.json').exists():
@@ -195,6 +196,31 @@ def graphic(p, x, y, w, h, dark=False, align='center'):
         PLACED.setdefault(p.name, []).append(('graphic', '', p.art(a, *zone, 'Graphic', align, label='Graphic')))
 
 
+def composed(p, comp, dark=False):
+    """The graphic element as the art direction composes it: large, running off the edges, clear of logo and words."""
+    a = art(GRAPHIC_DARK if dark else GRAPHIC)
+    avoid = []
+    for kind, L, (x, y, w, h) in PLACED.get(p.name, []):
+        g = clear_ratio(cfg, man, L) * h if kind == 'logo' else .03 * min(p.w, p.h)
+        avoid.append((x - g, y - g, w + 2 * g, h + 2 * g))
+    r = styles.place_graphic(comp, p.w, p.h, a.vb[2] / a.vb[3], avoid, p.bleed)
+    if not r:
+        return
+    PLACED.setdefault(p.name, []).append(('graphic', '', p.art(a, *r, 'Graphic', label='Graphic')))
+    group = p.items['Graphic'][-1][1]
+    b = p.bleed
+    x, y, w, h = p.clips.get(id(group), (-b, -b, p.w + 2 * b, p.h + 2 * b))
+    cx, cy = max(x, -b), max(y, -b)      # nothing of it shows past the bleed, in the SVG either
+    p.clips[id(group)] = (cx, cy, min(x + w, p.w + b) - cx, min(y + h, p.h + b) - cy)
+
+
+def styled_logo(p, comp, classic, variant, mode='brand', align='center'):
+    if comp and 'logo' in comp:
+        x, y, w, h = comp['logo']
+        return logo(p, x * p.w, y * p.h, w * p.w, h * p.h, variant, mode, 'left top')
+    return logo(p, *classic, variant, mode, align)
+
+
 # ---- the pieces ------------------------------------------------------------------------------------------
 PIECES = []   # (folder, Piece, what it is for)
 
@@ -208,8 +234,9 @@ def piece(folder, name, w, h, use, unit='mm', bleed=3):
 def stationery():
     p = piece('print', 'business-card-front', 85, 55, 'Business card, front · 85 × 55 mm')
     p.rect(0, 0, 85, 55, DARK, bleed=True)
-    logo(p, 14, 12, 57, 28, 'reversed')
-    graphic(p, 55, 36, 28, 18, True)
+    comp = styles.composition(cfg, 'card')
+    styled_logo(p, comp, (14, 12, 57, 28), 'reversed')
+    composed(p, comp, True) if comp else graphic(p, 55, 36, 28, 18, True)
     p = piece('print', 'business-card-back', 85, 55, 'Business card, back · 85 × 55 mm')
     p.rect(0, 0, 85, 55, WHITE, bleed=True)
     lw = card_logo_width(cfg, SYM)
@@ -221,26 +248,33 @@ def stationery():
     p.rect(0, 0, 210, 297, WHITE, bleed=True)
     logo(p, 24, 20, 72, 30, 'colour', 'lockup', 'left top')
     text(p, 186, 22, [WEB, T['address']], 8, colour=GREY, align='right')
-    text(p, 24, 274, T['legal'], 7, colour=GREY)
-    graphic(p, 150, 244, 40, 38, False, 'right bottom')
+    comp = styles.composition(cfg, 'letterhead')
+    text(p, 24, 262 if comp and comp['graphic'][0] == 'band' else 274, T['legal'], 7, colour=GREY)
+    composed(p, comp) if comp else graphic(p, 150, 244, 40, 38, False, 'right bottom')
 
 
 def envelopes():
     p = piece('print', 'envelope-dl', 220, 110, 'DL envelope · 220 × 110 mm (check the window position with the envelope supplier)', bleed=0)
     logo(p, 15, 13, 62, 26, 'colour', 'brand', 'left top')
     text(p, 15, 45, T['address'], 7, colour=GREY)
-    graphic(p, 7, 70, 54, 34, False, 'left bottom')
+    comp = styles.composition(cfg, 'envelope')
+    composed(p, comp) if comp else graphic(p, 7, 70, 54, 34, False, 'left bottom')
     p = piece('print', 'envelope-c5', 229, 162, 'C5 envelope · 229 × 162 mm')
     p.rect(0, 0, 229, 162, PRIMARY, bleed=True)
     logo(p, 85, 27, 59, 59, 'white', 'symbol')
     p = piece('print', 'folder-cover', 220, 310, 'Presentation folder, front cover · 220 × 310 mm (ask the printer for the full die line)')
     p.rect(0, 0, 220, 310, DARK, bleed=True)
     logo(p, 27, 31, 139, 67, 'reversed', 'brand', 'left top')
-    graphic(p, 67, 123, 140, 112, True)
+    comp = styles.composition(cfg, 'folder')
+    if not comp:
+        graphic(p, 67, 123, 140, 112, True)
+    tag_y = 118 if comp else 246
     if TAG:
         lines = wrap(TAG, 166, 'heading', 30)
-        text(p, 27, 246, lines, 30, 'heading', text_on(DARK), leading=1.15)
-    text(p, 27, 286, WEB, 14, colour=text_on(DARK))
+        text(p, 27, tag_y, lines, 30, 'heading', text_on(DARK), leading=1.15)
+    text(p, 27, tag_y + (34 if comp else 40), WEB, 14, colour=text_on(DARK))
+    if comp:
+        composed(p, comp, True)
 
 
 def documents():
@@ -265,12 +299,16 @@ def documents():
 def social():
     px = lambda name, w, h, use: piece('screen', name, w, h, use, 'px')
     p = px('social-post', 1080, 1080, 'Social post · 1080 × 1080 px')
-    p.rect(0, 0, 1080, 1080, PRIMARY)
-    logo(p, 98, 98, 262, 262, 'white', 'symbol', 'left top')
+    comp = styles.composition(cfg, 'social')
+    p.rect(0, 0, 1080, 1080, DARK if comp else PRIMARY)      # composed: a dark ground, so the graphic element shows
+    logo(p, 98, 98, 262, 262, 'reversed' if comp else 'white', 'symbol', 'left top')
     words = TAG or NAME
     size = 92
     lines = wrap(words, 884, 'heading', size, 'px')
-    text(p, 98, 1080 - 98 - size * 1.15 * len(lines), lines, size, 'heading', brand_text_on(PRIMARY, DARK, 3), leading=1.15)
+    text(p, 98, 400 if comp else 1080 - 98 - size * 1.15 * len(lines), lines, size, 'heading',
+         text_on(DARK) if comp else brand_text_on(PRIMARY, DARK, 3), leading=1.15)
+    if comp:
+        composed(p, comp, True)
     p = px('profile-picture', 400, 400, 'Profile picture · 400 × 400 px (platforms crop it to a circle)')
     p.rect(0, 0, 400, 400, norm(C.get('icon_bg', DARK)))        # the app icon's colours, as the guide shows it
     logo(p, 90, 90, 220, 220, cfg.get('icon_variant', 'reversed'), 'symbol')
@@ -279,7 +317,8 @@ def social():
     logo(p, 84, 72, 560, 170, 'reversed', 'brand', 'left center')
     if TAG:
         text(p, 84, 270, TAG, fit_size(TAG, 820, 'heading', 34, 'px'), 'heading', text_on(DARK))
-    graphic(p, 1060, 30, 470, 336, True, 'right center')
+    comp = styles.composition(cfg, 'banner')
+    composed(p, comp, True) if comp else graphic(p, 1060, 30, 470, 336, True, 'right center')
     p = px('link-preview', 1200, 630, 'Link preview (Open Graph) · 1200 × 630 px')
     p.rect(0, 0, 1200, 630, DARK)
     logo(p, 80, 80, 520, 160, 'reversed', 'brand', 'left top')
@@ -287,7 +326,8 @@ def social():
     lines = wrap(words, 560, 'heading', 52, 'px')
     text(p, 80, 330, lines, 52, 'heading', text_on(DARK), leading=1.15)
     text(p, 80, 540, WEB, 26, colour=text_on(DARK))
-    graphic(p, 700, 120, 420, 420, True)
+    comp = styles.composition(cfg, 'link')
+    composed(p, comp, True) if comp else graphic(p, 700, 120, 420, 420, True)
 
 
 def signage():

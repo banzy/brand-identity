@@ -35,6 +35,20 @@ compete with the logo. Never a distorted copy of the whole logo.
 
 **Photography and tone**: follow the audience, not fashion. Skip the page if there are no licensed photos.
 
+## Art direction
+Decide how the graphic element behaves, from the mark's character and the business, not from taste:
+
+| `art_direction` | What it does | Suits |
+|---|---|---|
+| `classic` (default) | the element small and contained, logo leading | institutions, fine or detailed marks, when in doubt |
+| `bold` | large bands and side panels running off the edges | food, retail, culture, sport; simple repeating geometry |
+| `corner` | one oversized crop from the lower right, much space | studios, professional services; a single strong shape |
+
+Run `scripts/compare_styles.py brand.json` (writes `checks/styles.png`), look at it, recommend one with a reason
+in terms of this logo, and let the client choose. It applies to the cover, card, letterhead, DL envelope,
+folder, social post, banner, link preview, title-slide mockup and website hero. Other pieces, and the
+PowerPoint and Word files, keep the classic layout.
+
 ## Gradients and fades
 The scripts keep them: reversed and one-colour files carry the same fade in the new ink. Stamps, engraving,
 flexo and vinyl cutting cannot print a fade. Agree a solid treatment with the user (steps, smaller shapes,
