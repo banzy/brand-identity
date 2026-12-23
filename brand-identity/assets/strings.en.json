@@ -452,5 +452,21 @@
  "motion_never_rule": "Redraw, stretch, spin or take the logo apart. No bounce.",
  "motion_still": "Reduced motion",
  "motion_still_rule": "Show the end frame, still, to people who ask for less motion.",
- "motion_files": "MP4 for social and video, GIF for email, SVG for the web. No sound."
+ "motion_files": "MP4 for social and video, GIF for email, SVG for the web. No sound.",
+ "t_illustration": "Illustration",
+ "l_illustration": "Simple objects in the brand colours, for the moments with nothing to photograph.",
+ "ill_welcome": "Welcome or first visit",
+ "ill_empty": "Nothing here yet",
+ "ill_sent": "Sent or confirmed",
+ "ill_search": "No results",
+ "ill_visit": "Find us",
+ "ill_wait": "Please wait",
+ "ill_one": "One style",
+ "ill_one_rule": "Flat shapes or one line weight, brand colours only. Never mix in clip art.",
+ "ill_where": "Where",
+ "ill_where_rule": "Empty screens, confirmations and articles. Photography leads everywhere else.",
+ "ill_people": "No faces",
+ "ill_people_rule": "Objects, not characters.",
+ "ill_logo": "Not the logo",
+ "ill_logo_rule": "Never build a drawing out of pieces of the mark."
 }

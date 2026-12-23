@@ -5,6 +5,7 @@ import html, itertools, json, pathlib, re, shutil, sys
 import vehicles as V
 import digital
 import icons
+import illustration
 import kits
 import motion
 import sectors
@@ -515,6 +516,25 @@ def p_motion():
         body += txt(112 + i * 57, 128, 53, f'<b>{title}</b><br>{text}', 9, GREY)
     body += cap(112, 180, T['motion_files'], 167)
     page('motion', body)
+
+
+def p_illustration():
+    found = illustration.settings(cfg)
+    if not found:
+        return
+    scenes, style = found
+    corners = (icons.settings(cfg) or (0, 'round'))[1]
+    colours = {'brand': PRIMARY, 'ink': DARK, 'soft': TINT, 'paper': '#ffffff'}
+    body = ''
+    for i, name in enumerate(scenes[:6]):
+        x, y = 18 + (i % 3) * 63, 46 + (i // 3) * 68
+        drawing = illustration.svg(name, colours, style, corners, 'style="width:100%;height:100%;display:block"')
+        body += box(x, y, 59, 55, drawing, f'border:.25mm solid {LINE};border-radius:2mm;padding:5mm 4mm')
+        body += cap(x, y + 57, T[f'ill_{name}'], 59)
+    rules = ''.join(f'<p style="margin:0 0 4mm"><b style="color:{DARK}">{T[k]}</b><br>{T[k + "_rule"]}</p>'
+                    for k in ('ill_one', 'ill_where', 'ill_people', 'ill_logo'))
+    body += box(211, 46, 68, 130, rules)
+    page('illustration', body)
 
 
 # ---- the brand at work -----------------------------------------------------
@@ -1212,6 +1232,8 @@ templates/swatches/ .ase palette"""
         tree += "\ntemplates/icons/   interface icons (SVG)"
     if motion.settings(cfg):
         tree += "\ntemplates/motion/  logo intro (MP4, GIF, SVG)"
+    if illustration.settings(cfg):
+        tree += "\ntemplates/illustrations/  spot drawings (SVG)"
     if 'digital' in cfg:
         tree += f"\n{cfg['slug']}.tokens.json  design tokens"
     if HAS_SITE:
@@ -1235,7 +1257,7 @@ templates/swatches/ .ase palette"""
 p_cover()
 CORE = ([p_idea] + ([p_strategy] if cfg.get('strategy') else []) + ([p_voice] if cfg.get('voice') else [])
         + [p_primary, p_construction, p_space, p_variants, p_colourv, p_misuse, p_palette] + ([p_contrast] if 'digital' in cfg else [])
-        + [p_type, p_graphic, p_icons, p_photo, p_photostyle, p_motion, p_keyvisual])
+        + [p_type, p_graphic, p_icons, p_photo, p_photostyle, p_illustration, p_motion, p_keyvisual])
 for fn in CORE:
     fn()
 APP_FNS = {n[2:]: f for n, f in list(globals().items()) if n.startswith('a_')}

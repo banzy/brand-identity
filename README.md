@@ -19,6 +19,9 @@ your unchanged logo; you pick one and the identity is produced from it.
 **It moves.** A short logo intro as MP4, GIF and web SVG, built from your own logo and graphic element, with the
 timing and rules written down. The logo is never redrawn or stretched.
 
+**It can draw, if you ask.** Six simple spot illustrations in your colours, flat or outline, for empty screens
+and confirmations. A starter set, not custom artwork.
+
 **It covers icons and photos.** An editable icon set with round or square ends to suit your logo, and a photo
 style page with framing rules and a list of what to shoot first.
 

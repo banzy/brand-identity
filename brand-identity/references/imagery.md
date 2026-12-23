@@ -65,6 +65,9 @@ pictures and mark.
   the mark's own lightest stroke. It is a general set, not a drawing of this logo: say so.
 - **Motion** (`motion`): a logo intro in `templates/motion/` (animated SVG; GIF with rsvg-convert and Pillow; MP4
   with ffmpeg too), 1080x1080 and 1080x1920, plus a guide page. Watch it before sending it. It has no sound.
+- **Illustration** (`illustration`, off unless asked for): six spot drawings (welcome, empty, sent, search, visit,
+  wait) in `flat` or `line` style, written to `templates/illustrations/`. A starter set of objects, the same for
+  every brand apart from colour and line: say so, and never present it as commissioned art.
 - **Photo style** (`photography`): framing diagrams, three rules and a shot list. Rewrite the rules and the list
   for this client. Never fill the gap with stock or generated pictures presented as the client's.
 
