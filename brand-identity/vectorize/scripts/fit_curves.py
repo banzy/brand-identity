@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import extract_contours as ec  # noqa: E402
 import geometry as geo  # noqa: E402
 import rounded  # noqa: E402
+import symmetry  # noqa: E402
 import shapes as shp  # noqa: E402
 
 STEP = 0.5  # arc-length spacing, in pixels, of the resampled contour
@@ -330,6 +331,45 @@ def diagonal_of(points):
     return float(np.linalg.norm(points.max(axis=0) - points.min(axis=0)))
 
 
+TIP_TURN = 120.0     # degrees of turn that make a corner a pointed tip (an opening of 60 degrees or less)
+TIP_REACH = 6.0      # pixels next to a tip where the trace may drift off the edge (a designed curve runs longer)
+TIP_DRIFT = 1.5      # pixels it may drift there
+TIP_STRAIGHT = 0.35  # pixels the rest of the edge may stray from its line
+
+
+def turn_at(loop, index, reach=12.0):
+    """Degrees the outline turns at a corner, measured well clear of the rounding right at it."""
+    k = int(round(reach / STEP))
+    before = loop[index] - loop[(index - k) % len(loop)]
+    after = loop[(index + k) % len(loop)] - loop[index]
+    return abs(math.degrees(math.atan2(before[0] * after[1] - before[1] * after[0], float(before @ after))))
+
+
+def edge_to_tip(run, sharp_start, sharp_end, tolerance, cap=None):
+    """The line of an edge that is straight except where it runs into a pointed tip, or None.
+
+    Anti-aliasing fills the narrow end of a tip, so the trace curves off the edge there. The long part
+    gives the edge; extended, it meets its neighbour where the tip really is.
+    """
+    if not (sharp_start or sharp_end):
+        return None
+    head, tail = (int((TIP_REACH if sharp else 4.0) / STEP) for sharp in (sharp_start, sharp_end))
+    core = run[head:len(run) - tail]
+    if len(core) < max(30.0 / STEP, 0.4 * len(run)):
+        return None
+    middle = core.mean(axis=0)
+    direction = np.linalg.svd(core - middle)[2][0]
+    if direction @ (run[-1] - run[0]) < 0:
+        direction = -direction
+    offset = np.abs((run - middle) @ np.array([-direction[1], direction[0]]))
+    allowed = TIP_DRIFT if cap is None else min(TIP_DRIFT, max(cap, 0.3))
+    if offset[head:len(run) - tail].max() > TIP_STRAIGHT or offset.max() > allowed:
+        return None
+    if (not sharp_start and offset[:head].max() > tolerance) or (not sharp_end and offset[-tail:].max() > tolerance):
+        return None
+    return middle, direction
+
+
 def split_runs(points, args):
     """Resample a traced loop and cut it at real corners into runs (smoothed, ends kept exactly)."""
     loop = resample(np.array(points, dtype=float))
@@ -349,17 +389,31 @@ def split_runs(points, args):
         rotated = np.r_[smooth[start:], smooth[:start + 1]]
         shifted = [((a - start) % count, (b - start) % count) for a, b in spans]
         return loop, tolerance, split_at_spans(rotated, shifted, args, "tangent")
-    runs = []
+    edges = []
     for position, a in enumerate(corners):
         b = corners[(position + 1) % len(corners)]
         idx = np.arange(a, b + 1) if b > a else np.r_[np.arange(a, count), np.arange(0, b + 1)]
         if len(corners) == 1:
             idx = np.r_[np.arange(a, count), np.arange(0, a + 1)]
-        run = smooth_open(loop[idx % count], args.smooth)
+        edges.append(smooth_open(loop[idx % count], args.smooth))
+    tips = [turn_at(loop, a) >= TIP_TURN for a in corners]
+    bent = [None if straight_run(run, args) else
+            edge_to_tip(run, tips[i], tips[(i + 1) % len(corners)], args.line_tolerance, getattr(args, "line_cap", None))
+            for i, run in enumerate(edges)]
+    straight = [straight_run(run, args) or line is not None for run, line in zip(edges, bent)]
+    runs = []
+    for position, run in enumerate(edges):
+        before, after = position - 1, (position + 1) % len(corners)
+        # Only between straight edges, as on a star or an arrow: where a tip joins a curve (a serif, a
+        # letter's joint) the trace cannot say which of the two bends it.
+        pointed = (not tips[position] or straight[before]) and (not tips[after] or straight[after])
         if straight_run(run, args):
             runs.append({"points": run, "closed": False, "straight": True, "join": "corner"})
         elif geo.classify(run, False, 2.0 * diagonal_of(loop), STEP) is not None:
             runs.append({"points": run, "closed": False, "straight": False, "join": "corner"})   # an arc: keep whole
+        elif bent[position] is not None and pointed:
+            runs.append({"points": run, "closed": False, "straight": True, "join": "corner",
+                         "carrier": bent[position]})
         else:
             spans = reach_corners(run, straight_spans(run, False, args, tolerance))
             runs += split_at_spans(run, spans, args, "corner")
@@ -826,6 +880,18 @@ def touches(a, b, tol, cap=150):
     return bool(gaps.min() <= tol)
 
 
+def symmetrical(pieces, loop):
+    """The pieces mirrored from one half when the shape is symmetric and that costs nothing, else unchanged."""
+    worst, mean = deviation(sample_path(pieces), loop)
+    best = None
+    for candidate in symmetry.mirrored(pieces, loop, deviation):
+        new_worst, new_mean = deviation(sample_path(candidate), loop)
+        if (len(candidate) <= len(pieces) and new_worst <= min(1.6, max(1.0, worst + 0.1)) and new_mean <= mean + 0.1
+                and (best is None or (len(candidate), new_worst) < best[0])):
+            best = ((len(candidate), new_worst), candidate)
+    return best[1] if best else pieces
+
+
 def recognise_geometry(contours, max_radius):
     """Find circular runs across every contour and apply shared centres, radii, widths and radial ends."""
     arcs, owners = [], []
@@ -981,6 +1047,8 @@ def main():
                     if not args.no_shapes:
                         shape = shp.recognise(pieces, contour["loop"], sample_path(pieces), deviation,
                                               min(max(1.0, 0.012 * diagonal_of(contour["loop"])), 4.0))
+            if shape is None:
+                pieces = symmetrical(pieces, contour["loop"])
             outline = shp.outline(shape) if shape else sample_path(pieces)
             worst, mean = deviation(outline, contour["loop"])
             area_change = abs(abs(polygon_area(outline)) - abs(polygon_area(contour["loop"]))) / abs(polygon_area(contour["loop"]))
