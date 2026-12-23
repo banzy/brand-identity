@@ -21,11 +21,13 @@ const mm=96/25.4,skip=['misuse','space','construction'];
 const drawn=i=>{const r=i.getBoundingClientRect();if(!i.naturalWidth)return {l:r.left,t:r.top,r:r.right,b:r.bottom};
  const k=Math.min(r.width/i.naturalWidth,r.height/i.naturalHeight),w=i.naturalWidth*k,h=i.naturalHeight*k,p=getComputedStyle(i).objectPosition.split(' ').map(v=>parseFloat(v)/100);
  const l=r.left+(r.width-w)*p[0],t=r.top+(r.height-h)*p[1];return {l,t,r:l+w,b:t+h}};
+const cut=(el,a,pg)=>{for(let e=el.parentElement;e&&e!==pg;e=e.parentElement){if(getComputedStyle(e).overflow==='visible')continue;
+ const r=e.getBoundingClientRect();a={l:Math.max(a.l,r.left),t:Math.max(a.t,r.top),r:Math.min(a.r,r.right),b:Math.min(a.b,r.bottom)}}return a};
 const hit=(a,b)=>Math.min(Math.min(a.r,b.r)-Math.max(a.l,b.l),Math.min(a.b,b.b)-Math.max(a.t,b.t));
 document.querySelectorAll('.page').forEach((pg,n)=>{const P=pg.getBoundingClientRect();
  if(!skip.includes(pg.dataset.key)){const logos=[],arts=[],words=[];
   pg.querySelectorAll('img,image').forEach(i=>{const s=i.getAttribute('src')||i.getAttribute('href')||'';
-   if(s.includes('logo/svg/'))logos.push(drawn(i));else if(GRAPHICS.some(g=>s.endsWith(g)))arts.push(drawn(i))});
+   if(s.includes('logo/svg/'))logos.push(drawn(i));else if(GRAPHICS.some(g=>s.endsWith(g)))arts.push(cut(i,drawn(i),pg))});
   const walk=document.createTreeWalker(pg,NodeFilter.SHOW_TEXT);while(walk.nextNode()){const t=walk.currentNode;if(!t.textContent.trim())continue;
    const g=document.createRange();g.selectNodeContents(t);for(const r of g.getClientRects())words.push({l:r.left,r:r.right,t:r.top+r.height*.25,b:r.bottom-r.height*.22,s:t.textContent.trim().slice(0,40)})}
   for(const L of logos){for(const a of arts)if(hit(L,a)>.4*mm)out.push({page:n+1,issue:'graphic element runs into the logo',txt:pg.dataset.key});
