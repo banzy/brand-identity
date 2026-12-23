@@ -28,6 +28,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import extract_contours as ec  # noqa: E402
 import geometry as geo  # noqa: E402
+import rounded  # noqa: E402
 import shapes as shp  # noqa: E402
 
 STEP = 0.5  # arc-length spacing, in pixels, of the resampled contour
@@ -939,6 +940,19 @@ def main():
             if not args.no_shapes:
                 size = diagonal_of(contour["loop"])
                 shape = shp.recognise(pieces, contour["loop"], sample_path(pieces), deviation, min(max(1.0, 0.012 * size), 4.0))
+            if shape is None and any(p["kind"] == "curve" for p in pieces):
+                sharp = find_corners(contour["loop"], args.corner_window, args.corner_angle)
+                simpler = rounded.rebuild(smooth_closed(contour["loop"], args.smooth), STEP,
+                                          contour["loop"] if sharp else None)
+                allowed = rounded.ACCEPT
+                if simpler and sharp:       # part of the outline was already right: do not trade it for worse
+                    allowed = min(allowed, deviation(sample_path(pieces), contour["loop"])[0])
+                worst, mean = deviation(sample_path(simpler), contour["loop"]) if simpler else (np.inf, np.inf)
+                if worst <= allowed and (not sharp or mean <= rounded.ACCEPT_MEAN):
+                    pieces = simpler
+                    if not args.no_shapes:
+                        shape = shp.recognise(pieces, contour["loop"], sample_path(pieces), deviation,
+                                              min(max(1.0, 0.012 * diagonal_of(contour["loop"])), 4.0))
             outline = shp.outline(shape) if shape else sample_path(pieces)
             worst, mean = deviation(outline, contour["loop"])
             area_change = abs(abs(polygon_area(outline)) - abs(polygon_area(contour["loop"]))) / abs(polygon_area(contour["loop"]))
