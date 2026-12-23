@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import extract_contours as ec  # noqa: E402
 import geometry as geo  # noqa: E402
 import rounded  # noqa: E402
+import symmetry  # noqa: E402
 import shapes as shp  # noqa: E402
 
 STEP = 0.5  # arc-length spacing, in pixels, of the resampled contour
@@ -879,6 +880,18 @@ def touches(a, b, tol, cap=150):
     return bool(gaps.min() <= tol)
 
 
+def symmetrical(pieces, loop):
+    """The pieces mirrored from one half when the shape is symmetric and that costs nothing, else unchanged."""
+    worst, mean = deviation(sample_path(pieces), loop)
+    best = None
+    for candidate in symmetry.mirrored(pieces, loop, deviation):
+        new_worst, new_mean = deviation(sample_path(candidate), loop)
+        if (len(candidate) <= len(pieces) and new_worst <= min(1.6, max(1.0, worst + 0.1)) and new_mean <= mean + 0.1
+                and (best is None or (len(candidate), new_worst) < best[0])):
+            best = ((len(candidate), new_worst), candidate)
+    return best[1] if best else pieces
+
+
 def recognise_geometry(contours, max_radius):
     """Find circular runs across every contour and apply shared centres, radii, widths and radial ends."""
     arcs, owners = [], []
@@ -1034,6 +1047,8 @@ def main():
                     if not args.no_shapes:
                         shape = shp.recognise(pieces, contour["loop"], sample_path(pieces), deviation,
                                               min(max(1.0, 0.012 * diagonal_of(contour["loop"])), 4.0))
+            if shape is None:
+                pieces = symmetrical(pieces, contour["loop"])
             outline = shp.outline(shape) if shape else sample_path(pieces)
             worst, mean = deviation(outline, contour["loop"])
             area_change = abs(abs(polygon_area(outline)) - abs(polygon_area(contour["loop"]))) / abs(polygon_area(contour["loop"]))
