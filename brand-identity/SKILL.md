@@ -93,6 +93,11 @@ use `references/brand-strategy.md` (why, how, what; positioning; onliness; value
 the `strategy` and `voice` keys of `brand.json`: they become two pages and are shown as **proposals until the
 user approves them** (then set `"approved": true`). No invented history, awards, customers or numbers.
 
+### 2c. Audit and directions
+Unless the client says the system is already decided, follow `references/creative-process.md`: a short audit of
+what you actually saw (every claim about another brand carries its source), then two or three directions built
+with `scripts/directions.py`. Recommend one, let the client choose, apply it, and carry on to step 3.
+
 ### 3. Define the system
 Write `brand.json`, including the client's `directives` (full format in `references/config.md`), and design the graphic element as one or two
 SVG files built from the logo's own geometry. State the system in a few lines and get a yes before
