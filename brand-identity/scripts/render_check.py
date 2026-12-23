@@ -15,8 +15,21 @@ if not chrome:
     die('Chrome or Chromium not found; set CHROME=/path')
 base = [chrome, '--headless=new', '--disable-gpu', '--virtual-time-budget=15000']
 
-PROBE = """<script>window.addEventListener('load',()=>document.fonts.ready.then(()=>{const out=[];
+names = [pathlib.Path(p).name for p in (cfg.get('graphic', {}).get('file'), cfg.get('graphic', {}).get('file_on_dark')) if p]
+PROBE = f'<script>const GRAPHICS={json.dumps(["/" + n for n in names])}</script>' + """<script>window.addEventListener('load',()=>document.fonts.ready.then(()=>{const out=[];
+const mm=96/25.4,skip=['misuse','space','construction'];
+const drawn=i=>{const r=i.getBoundingClientRect();if(!i.naturalWidth)return {l:r.left,t:r.top,r:r.right,b:r.bottom};
+ const k=Math.min(r.width/i.naturalWidth,r.height/i.naturalHeight),w=i.naturalWidth*k,h=i.naturalHeight*k,p=getComputedStyle(i).objectPosition.split(' ').map(v=>parseFloat(v)/100);
+ const l=r.left+(r.width-w)*p[0],t=r.top+(r.height-h)*p[1];return {l,t,r:l+w,b:t+h}};
+const hit=(a,b)=>Math.min(Math.min(a.r,b.r)-Math.max(a.l,b.l),Math.min(a.b,b.b)-Math.max(a.t,b.t));
 document.querySelectorAll('.page').forEach((pg,n)=>{const P=pg.getBoundingClientRect();
+ if(!skip.includes(pg.dataset.key)){const logos=[],arts=[],words=[];
+  pg.querySelectorAll('img,image').forEach(i=>{const s=i.getAttribute('src')||i.getAttribute('href')||'';
+   if(s.includes('logo/svg/'))logos.push(drawn(i));else if(GRAPHICS.some(g=>s.endsWith(g)))arts.push(drawn(i))});
+  const walk=document.createTreeWalker(pg,NodeFilter.SHOW_TEXT);while(walk.nextNode()){const t=walk.currentNode;if(!t.textContent.trim())continue;
+   const g=document.createRange();g.selectNodeContents(t);for(const r of g.getClientRects())words.push({l:r.left,r:r.right,t:r.top+r.height*.25,b:r.bottom-r.height*.22,s:t.textContent.trim().slice(0,40)})}
+  for(const L of logos){for(const a of arts)if(hit(L,a)>.4*mm)out.push({page:n+1,issue:'graphic element runs into the logo',txt:pg.dataset.key});
+   for(const w of words)if(hit(L,w)>.2*mm)out.push({page:n+1,issue:'text runs into the logo',txt:w.s})}}
  pg.querySelectorAll('div,p,h2,table,span').forEach(el=>{const t=[...el.childNodes].some(c=>c.nodeType===3&&c.textContent.trim());if(!t)return;
   const r=el.getBoundingClientRect(),txt=el.textContent.trim().slice(0,50);
   if(r.right>P.right+1||r.bottom>P.bottom+1||r.left<P.left-1)out.push({page:n+1,issue:'text leaves the page',txt});

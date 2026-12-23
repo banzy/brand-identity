@@ -113,6 +113,49 @@ def text_on(bg, dark='#111111'):
     return '#ffffff' if contrast(bg, '#ffffff') >= contrast(bg, dark) else dark
 
 
+def brand_text_on(bg, dark, need=4.5):
+    """Text in white or the brand's own dark when that reaches `need` (3 for large text), else plain near-black."""
+    c = text_on(bg, dark)
+    return c if contrast(bg, c) >= need else text_on(bg)
+
+
+# ---- placing things clear of the logo --------------------------------------
+def fitted(zone, aspect):
+    """The rectangle of that shape, centred and as large as the zone allows."""
+    x, y, w, h = zone
+    fw = min(w, h * aspect)
+    fh = fw / aspect
+    return x + (w - fw) / 2, y + (h - fh) / 2, fw, fh
+
+
+def overlap(a, b, gap=0):
+    """How far two rectangles (x, y, w, h) run into each other once a is grown by gap; 0 or less means clear."""
+    return min(min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])) + gap
+
+
+def clear_ratio(cfg, man, layout):
+    """The brand's clear space as a share of the logo's height, for one layout."""
+    unit = cfg.get('unit') or man['layouts']['primary']['box'][3] / 8
+    return cfg.get('clear_space_units', 2) * unit / man['layouts'][layout]['box'][3]
+
+
+def card_logo_width(cfg, layout):
+    """The mark on the back of a card: 15 mm, or its minimum size when that is larger (a name without a symbol)."""
+    return min(40, max(15, 0 if layout == 'symbol' else cfg.get('min_size', {}).get(layout, {}).get('mm', 25)))
+
+
+def keep_clear(zone, aspect, logo, gap):
+    """The zone itself when art of that shape stays clear of the logo there; otherwise the part of it below or beside the
+    logo that holds the art largest. None when nothing useful is left."""
+    if overlap(logo, fitted(zone, aspect), gap) <= 0:
+        return zone
+    x, y, w, h = zone
+    below, right = max(y, logo[1] + logo[3] + gap), max(x, logo[0] + logo[2] + gap)
+    options = [z for z in ((x, below, w, y + h - below), (right, y, x + w - right, h)) if z[2] > 0 and z[3] > 0]
+    options = [z for z in options if fitted(z, aspect)[2] >= .3 * fitted(zone, aspect)[2]]
+    return max(options, key=lambda z: fitted(z, aspect)[2], default=None)
+
+
 # ---- SVG ------------------------------------------------------------------
 class Logo:
     """An SVG whose drawable leaves are numbered in paint order, so they can be grouped and recoloured."""

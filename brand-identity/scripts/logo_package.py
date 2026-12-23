@@ -284,6 +284,10 @@ for layout, (keep, transform) in layouts.items():
 base = parts.get('symbol') or everything
 small = cfg.get('favicon_parts') or base
 bg = norm(colours.get('icon_bg', dark))
+_b = ink_box(logo, small)
+if _b[2] / _b[3] > 3:
+    print(f'WARNING: the art for icon, favicon, profile picture and stickers is {_b[2] / _b[3]:.0f} times wider than tall: it cannot be '
+          'read small. Propose a short form made from the logo\'s own parts (parts.symbol or favicon_parts) for approval.')
 
 
 def icon(keep, radius, fill):

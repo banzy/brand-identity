@@ -253,6 +253,7 @@ class Piece:
         self.items = {k: [] for k in LAYERS}
         self.notes = []
         self.fonts = {}
+        self.clips = {}     # id(group) -> rectangle, for art that runs past its own canvas
 
     # sizes: text is given in pt for mm pieces and in px for px pieces
     def _tsize(self, size):
@@ -300,6 +301,11 @@ class Piece:
         if parts and sum(len(v) for v in parts.values()) == len(group) and len(parts) > 1:
             # a logo with text: one group Logo that holds a sub-group per part (symbol, text), so it can be ungrouped
             group = [(name, [group[i] for i in idx]) for name, idx in parts.items()]
+        if layer == 'Graphic':   # an SVG viewer cuts art at its viewBox: do the same here, only when something sticks out
+            tol = max(vw, vh) * .002
+            pts = [pt for p in art.prims for _, seg in p['segs'] for pt in seg]
+            if any(a < vx - tol or a > vx + vw + tol or b < vy - tol or b > vy + vh + tol for a, b in pts):
+                self.clips[id(group)] = (ox, oy, vw * s, vh * s)
         self.items[layer].append(('group', group, label))
         return ox, oy, vw * s, vh * s
 
@@ -337,7 +343,12 @@ class Piece:
                         inner = ''.join(f'<g id="{lid}-{n}" inkscape:label="{lid}-{n}">' + ''.join(_svg_path(q) for q in ps) + '</g>' for n, ps in data)
                     else:
                         inner = ''.join(_svg_path(q) for q in data)
-                    out.append(f'<g id="{lid}" inkscape:label="{lid}">' + inner + '</g>')
+                    clip = self.clips.get(id(data))
+                    if clip:
+                        x, y, w, h = map(_fmt, clip)
+                        out.append(f'<clipPath id="{lid}-crop"><rect x="{x}" y="{y}" width="{w}" height="{h}"/></clipPath>')
+                    crop = f' clip-path="url(#{lid}-crop)"' if clip else ''
+                    out.append(f'<g id="{lid}" inkscape:label="{lid}"{crop}>' + inner + '</g>')
                 else:
                     out.append(self._svg_text(data))
             out.append('</g>')
@@ -373,13 +384,20 @@ class Piece:
 
         X = lambda x: x + off
         ops = [f'q {k:.6f} 0 0 {-k:.6f} 0 {H:.4f} cm']   # work in mm (or px), y downwards
+        # nothing prints past the bleed: art that runs off the edge stops there, clear of the crop marks
+        ops.append(f'{off - b:.4f} {off - b:.4f} {self.w + 2 * b:.4f} {self.h + 2 * b:.4f} re W n')
         for layer in LAYERS:
             for kind, data, label in self.items[layer]:
                 paths = [data] if kind == 'path' else (
                     [q for g in data for q in (g[1] if isinstance(g, tuple) else [g])] if kind == 'group' else None)
                 if paths is not None:
+                    clip = self.clips.get(id(data))
+                    if clip:
+                        ops.append(f'q {X(clip[0]):.4f} {X(clip[1]):.4f} {clip[2]:.4f} {clip[3]:.4f} re W n')
                     for p in paths:
                         ops.append(_pdf_path(p, X, gs))
+                    if clip:
+                        ops.append('Q')
                     continue
                 t = data
                 f = t['font']
