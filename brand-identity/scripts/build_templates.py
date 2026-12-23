@@ -24,6 +24,7 @@ cfg = load_config(sys.argv[1] if len(sys.argv) > 1 else die(__doc__))
 if cfg.get('templates') is False:
     print('templates: false in brand.json, nothing built')
     sys.exit(0)
+import sectors
 import styles
 SKILL = pathlib.Path(__file__).resolve().parent.parent
 OUT = cfg['_out']
@@ -47,7 +48,7 @@ NAME, TAG = cfg['name'], cfg.get('tagline', '')
 WEB = cfg.get('web', 'example.com')
 PHONE = CONTACT.get('phone', '+00 000 000 000')
 EMAIL = CONTACT.get('email', f'name@{WEB}')
-APPS = cfg.get('applications', ['stationery', 'envelopes', 'documents', 'email', 'social', 'signage', 'vehicles', 'merch'])
+APPS = sectors.applications(cfg)
 LOGO_USE = cfg.get('logo_use', 'lockup')      # 'symbol': the symbol alone wherever the full logo is not required
 SYM = 'symbol' if 'symbol' in man['layouts'] else 'primary'
 DST = OUT / 'templates'
@@ -377,7 +378,7 @@ def signage():
     p = piece('print', 'sign-wayfinding', 400, 1000, 'Wayfinding panel · 400 × 1000 mm', bleed=0)
     p.rect(0, 0, 400, 1000, DARK)
     logo(p, 60, 60, 133, 133, 'reversed', 'symbol', 'left top')
-    for i, w in enumerate(T['wayfinding']):
+    for i, w in enumerate(sectors.wayfinding(cfg, T)):
         y = 266 + i * 111
         p.line(60, y, 340, y, text_on(DARK), 1.2)
         text(p, 60, y + 26, w, 72, 'heading', text_on(DARK))
@@ -439,7 +440,56 @@ def packaging():
     text(p, 35, 66, WEB, 6, colour=GREY, align='center')
 
 
-BUILDERS = {'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
+def menu():
+    sheets = sectors.menu_pages(sectors.menu_sections(cfg, T))
+    accent = PRIMARY if contrast(WHITE, PRIMARY) >= 3 else DARK
+    for n, content in enumerate(sheets):
+        p = piece('print', 'menu-a4' + (f'-{n + 1}' if n else ''), 210, 297,
+                  f'Menu, page {n + 1} of {len(sheets)} · A4 (change dishes and prices in the Text layer)')
+        p.rect(0, 0, 210, 297, WHITE, bleed=True)
+        logo(p, 24, 20, 80, 30, 'colour', 'lockup', 'left top')
+        p.line(24, 58, 186, 58, DARK, .3)
+        for kind, y, v in content:
+            if kind == 'section':
+                text(p, 24, y, v, 15, 'heading', accent)
+                continue
+            text(p, 24, y, v.get('name', ''), 11, 'heading')
+            text(p, 186, y, str(v.get('price', '')), 11, align='right')
+            if v.get('desc'):
+                text(p, 24, y + 6.5, wrap(v['desc'], 130, 'body', 9), 9, colour=GREY, leading=1.4)
+        text(p, 24, 281, (cfg.get('menu') or {}).get('note', T['menu_note']), 8, colour=GREY)
+    p = piece('print', 'menu-cover', 210, 297, 'Menu cover · A4')
+    p.rect(0, 0, 210, 297, DARK, bleed=True)
+    logo(p, 24, 28, 140, 68, 'reversed', 'brand', 'left top')
+    composed(p, {'graphic': ('band', 0, .58)}, True) if GRAPHIC else None
+
+
+def table():
+    p = piece('print', 'coaster', 93, 93, 'Coaster · 93 mm, cut round (ask the printer for the die line)')
+    p.rect(0, 0, 93, 93, DARK, bleed=True)
+    logo(p, 23, 23, 47, 47, 'reversed', 'symbol')
+    p = piece('print', 'napkin-band', 240, 45, 'Napkin band · 240 × 45 mm')
+    p.rect(0, 0, 240, 45, PRIMARY, bleed=True)
+    logo(p, 90, 7, 60, 31, 'white', 'brand')
+    p = piece('print', 'table-number', 105, 148, 'Table number · A6 (change the number in the Text layer)')
+    p.rect(0, 0, 105, 148, WHITE, bleed=True)
+    logo(p, 25, 16, 55, 30, 'colour', 'brand')
+    text(p, 52.5, 68, '12', 150, 'heading', align='center')
+    p = piece('print', 'reserved-card', 148, 105, 'Reserved card · A6 landscape')
+    p.rect(0, 0, 148, 105, DARK, bleed=True)
+    logo(p, 14, 13, 60, 26, 'reversed', 'brand', 'left top')
+    text(p, 14, 54, T['reserved'], fit_size(T['reserved'], 120, 'heading', 36), 'heading', text_on(DARK))
+    p.line(14, 85, 114, 85, text_on(DARK), .3)
+    text(p, 14, 88, T['reserved_for'], 9, colour=text_on(DARK))
+
+
+def uniforms():
+    for tone, variant in (('dark', 'reversed'), ('light', 'colour')):
+        p = piece('print', f'apron-print-{tone}', 260, 180, f'Apron bib print for {tone} cloth · 260 × 180 mm, transparent (printer confirms the method)', bleed=0)
+        logo(p, 10, 10, 240, 160, variant, 'brand')
+
+
+BUILDERS = {'menu': menu, 'table': table, 'uniforms': uniforms, 'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
             'signage': signage, 'vehicles': vehicles, 'merch': merch, 'packaging': packaging}
 for a in APPS:
     if a in BUILDERS:

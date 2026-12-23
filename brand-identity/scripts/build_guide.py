@@ -4,6 +4,7 @@ Usage: build_guide.py brand.json      -> deliverables/guide.html (then run rende
 import html, itertools, json, pathlib, re, shutil, sys
 import vehicles as V
 import digital
+import sectors
 from common import load_config, rel, norm, rgb, cmyk, contrast, text_on, brand_text_on, card_logo_width, die, Logo, fitted, keep_clear, clear_ratio
 
 cfg = load_config(sys.argv[1] if len(sys.argv) > 1 else die(__doc__))
@@ -28,7 +29,7 @@ C = cfg['colours']
 DARK, PRIMARY = norm(C['dark']), norm(C['primary'])
 ACCENT, TINT = norm(C.get('accent', PRIMARY)), norm(C.get('tint', '#f3f3f1'))
 GREY, LINE = '#5f6270', '#dddee3'
-APPS = cfg.get('applications', ['stationery', 'envelopes', 'documents', 'email', 'social', 'signage', 'vehicles', 'merch'])
+APPS = sectors.applications(cfg)
 HAS_SITE = cfg.get('website') is not False   # the site is part of every identity unless "website": false
 if HAS_SITE and 'website' not in APPS:
     APPS = APPS + ['website']   # the one-page site built by build_site.py
@@ -623,11 +624,74 @@ def a_app():
 def a_signage():
     glass = ''.join(box(x, 36, 36, 62, '', 'background:linear-gradient(135deg,#cdd8ea,#eef2f9 45%,#c3cfe4);border:1.2mm solid #50546a') for x in (10, 52, 94))
     fascia = box(0, 0, 140, 28, place(30, 4, 80, 20, LOCKUP, 'reversed'), f'background:{DARK}') + glass + box(0, 100, 140, 6, '', 'background:#9a9ba4')
-    way = place(8, 8, 18, 18, SYM, 'reversed') + ''.join(box(8, 36 + i * 15, 38, .3, '', 'background:rgba(255,255,255,.3)') + txt(8, 40 + i * 15, 42, w, 10, text_on(DARK), 700, HF) for i, w in enumerate(T['wayfinding']))
+    way = place(8, 8, 18, 18, SYM, 'reversed') + ''.join(box(8, 36 + i * 15, 38, .3, '', 'background:rgba(255,255,255,.3)') + txt(8, 40 + i * 15, 42, w, 10, text_on(DARK), 700, HF) for i, w in enumerate(sectors.wayfinding(cfg, T)))
     body = (box(18, 46, 140, 106, fascia, 'background:#e8e5df;overflow:hidden') + cap(18, 154, T['fascia'], 100) + paper(166, 46, 54, 130, way, DARK) + cap(166, 179, T['totem'], 54)
             + paper(228, 46, 51, 40, place(7, 7, 37, 20, None, 'mono') + txt(0, 31, 51, WEB, 6, extra='text-align:center'), '#e6e8ec') + cap(228, 88, T['plaque'], 51)
             + box(230, 104, 1.5, 60, '', 'background:#777c8d') + box(231.5, 106, 46, 40, place(8, 8, 30, 24, SYM, 'white'), f'background:{PRIMARY}') + cap(236, 150, T['projecting'], 43))
     page('signage', body)
+
+
+# ---- restaurant kit -----------------------------------------------------------
+def menu_face(W, page_no=0):
+    """One page of the menu, drawn W mm wide from the same layout as the editable A4."""
+    k = W / 210                                   # everything is designed on A4 and scaled
+    pt = 72 / 25.4
+    out = place(24 * k, 20 * k, 80 * k, 30 * k, LOCKUP, 'colour', 'left top')
+    out += box(24 * k, 58 * k, 162 * k, .3, '', f'background:{DARK}')
+    for kind, y, v in sectors.menu_pages(sectors.menu_sections(cfg, T))[page_no]:
+        if kind == 'section':
+            out += txt(24 * k, y * k, 162 * k, html.escape(v), 15 * k * 1.1, brand_text_on('#fff', PRIMARY, 3) if contrast('#fff', PRIMARY) >= 3 else DARK, 700, HF)
+        else:
+            out += txt(24 * k, y * k, 140 * k, html.escape(v.get('name', '')), 11 * k * 1.1, weight=700, font=HF)
+            out += txt(166 * k, y * k, 20 * k, html.escape(str(v.get('price', ''))), 11 * k * 1.1, extra='text-align:right')
+            if v.get('desc'):
+                out += txt(24 * k, (y + 6.5) * k, 130 * k, html.escape(v['desc']), 9 * k * 1.1, GREY)
+    note = (cfg.get('menu') or {}).get('note', T['menu_note'])
+    return out + txt(24 * k, 281 * k, 162 * k, html.escape(note), 8 * k * 1.1, GREY)
+
+
+def cover_art(w, h, spot, logo_box):
+    """The graphic element on a dark piece, clear of its logo."""
+    if not GRAPHIC:
+        return ''
+    return composed({'graphic': spot}, 0, 0, w, h, True, [(brand_layout(logo_box[2] / logo_box[3]), logo_box)])
+
+
+def a_menu():
+    cover = place(12, 14, 70, 34, None, 'reversed', 'left top') + cover_art(105, 148.5, ('band', 0, .58), (12, 14, 70, 34))
+    body = (paper(18, 42, 105, 148.5, cover, DARK) + paper(129, 42, 105, 148.5, menu_face(105)))
+    rules = ''.join(f'<p style="margin:0 0 4mm"><b style="color:{DARK}">{T[k]}</b><br>{T[k + "_rule"]}</p>'
+                    for k in ('menu_order', 'menu_price', 'menu_print'))
+    body += box(241, 42, 40, 148, rules)
+    page('menu', body, bg=TINT)
+
+
+def a_table():
+    mark = place(16, 16, 34, 34, SYM, 'reversed')
+    coaster = box(18, 46, 66, 66, mark, f'background:{DARK};border-radius:50%;overflow:hidden')
+    # each piece keeps the proportions of its editable file
+    number = place(13, 9, 29, 17, None) + txt(0, 35, 55, '12', 58, weight=700, font=HF, extra='text-align:center;line-height:1')
+    reserved = (place(9, 9, 46, 20, None, 'reversed', 'left top') + txt(9, 39, 96, T['reserved'], 26, text_on(DARK), 700, HF)
+                + box(9, 66, 70, .25, '', f'background:{text_on(DARK)}') + txt(9, 69, 70, T['reserved_for'], 7, text_on(DARK)))
+    band = place(72, 5.5, 48, 24, None, 'white')
+    body = (coaster + cap(18, 126, T['coaster'], 66) + paper(95, 46, 55, 77.5, number) + cap(95, 126, T['table_number'], 55)
+            + paper(162, 46, 110, 78, reserved, DARK) + cap(162, 126, T['reserved_card'], 110)
+            + paper(18, 143, 192, 36, band, PRIMARY) + cap(18, 182, T['napkin'], 192))
+    page('table', body, bg=TINT)
+
+
+def a_uniforms():
+    def apron(x, colour, variant):
+        shape = ('<svg viewBox="-8 -10 106 142" style="width:100%;height:100%">'
+                 f'<path d="M32 2 C32 -4 58 -4 58 2" fill="none" stroke="{colour}" stroke-width="3"/>'
+                 f'<path d="M28 0 H62 L66 34 C70 44 80 46 88 46 L84 130 H6 L2 46 C10 46 20 44 24 34 Z" fill="{colour}"/>'
+                 '<path d="M2 47 C-6 50 -6 62 -2 72 M88 47 C96 50 96 62 92 72" stroke="#8d8a85" stroke-width="1.4" fill="none"/>'
+                 '<path d="M20 86 H70 V108 H20 Z M45 86 V108" fill="none" stroke="rgba(255,255,255,.22)" stroke-width=".8"/></svg>')
+        return box(x, 46, 98, 131, shape) + place(x + 34, 46 + 17, 30, 21, None, variant)
+    body = apron(30, DARK, 'reversed') + apron(142, '#d8cbb2', 'colour')
+    body += cap(34, 180, T['apron_dark'], 90) + cap(150, 180, T['apron_light'], 90)
+    body += box(250, 60, 31, 110, f'<p><b style="color:{DARK}">{T["apron"]}</b><br>{T["apron_rule"]}</p>')
+    page('uniforms', body, bg=TINT)
 
 
 # ---- vehicles: three pages (the vans, how the livery is built, other vehicles and small items) ------------------
