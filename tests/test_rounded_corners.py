@@ -60,6 +60,27 @@ class RoundedCorners(unittest.TestCase):
         self.assertEqual((shape['curves'], shape['lines'], shape['arcs']), (0, 3, 3))
         self.assertLess(shape['max_deviation_px'], 0.8)
 
+    def test_one_sharp_corner_among_rounded_ones(self):
+        def shape(d):
+            d.rounded_rectangle([50 * S, 50 * S, 550 * S, 550 * S], 100 * S, fill='#222222')
+            d.rectangle([50 * S, 50 * S, 300 * S, 300 * S], fill='#222222')
+        found, = self.fit(600, 600, shape)
+        self.assertEqual((found['curves'], found['lines'], found['arcs']), (0, 4, 3))
+        self.assertLess(found['max_deviation_px'], 0.8)
+
+    def test_a_bowl_that_is_not_a_circle_keeps_its_curves(self):
+        import math
+        def letter_d(d):                      # a D whose bowl is slightly squarer than a circular arc
+            points = [(100, 100), (300, 100)]
+            for k in range(1, 400):
+                a = -math.pi / 2 + math.pi * k / 400
+                c, s = math.cos(a), math.sin(a)
+                points.append((300 + 200 * abs(c) ** 0.9, 300 + 200 * math.copysign(abs(s) ** 0.9, s)))
+            points += [(300, 500), (100, 500)]
+            d.polygon([(S * x, S * y) for x, y in points], fill='#222222')
+        found, = self.fit(600, 600, letter_d)
+        self.assertGreater(found['curves'], 0)
+
     def test_a_squircle_keeps_its_curves(self):
         import math
         def squircle(d):

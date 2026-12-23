@@ -1,4 +1,4 @@
-"""Large rounded corners: straight edges joined by true circular arcs.
+"""Large rounded corners: straight edges joined by true circular arcs (or meeting in sharp corners).
 
 The straight-stretch search in fit_curves.py only accepts an edge when the outline bends sharply right
 next to it, measured over a few pixels. A corner with a large radius bends too gently to pass, so the
@@ -17,6 +17,9 @@ import numpy as np
 ACCEPT = 1.0        # pixels the rebuilt outline may stray from the trace, anywhere
 FLAT_TURN = 1.5     # degrees of turn over the window still counted as straight
 FLAT_OFFSET = 0.6   # pixels a straight edge may stray from its fitted line
+ACCEPT_MEAN = 0.15  # with sharp corners, the average stray allowed: real arcs sit at pixel noise (about 0.12),
+                    # while the bowls of D, B or P are within ACCEPT but not circles and sit above this
+SHARP = 3.0         # a corner whose best radius is below this many pixels is a sharp corner
 
 
 def left(u):
@@ -153,22 +156,40 @@ def corner(points, first, second, orientation):
     return build(value)
 
 
-def rebuild(points, step):
-    """Lines and tangent arcs for a closed, corner-free outline, or None when that does not describe it.
+def rebuild(points, step, traced=None):
+    """Lines and tangent arcs for a closed outline, or None when that does not describe it.
 
-    `points` is the lightly smoothed outline sampled every `step` pixels. Pieces use fit_curves.py's format.
+    `points` is the lightly smoothed outline sampled every `step` pixels. For an outline that also has
+    sharp corners, pass the unsmoothed samples as `traced`: corners are then measured on them, and each
+    may be sharp or rounded; at least one must be rounded. Pieces use fit_curves.py's format.
     """
     edges = straight_edges(points, step)
     if len(edges) < 2:
         return None
     x, y = points[:, 0], points[:, 1]
     orientation = 1.0 if float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)) > 0 else -1.0
-    arcs = [corner(points, edge, edges[(i + 1) % len(edges)], orientation) for i, edge in enumerate(edges)]
-    if any(arc is None or arc["radius"] < 2 for arc in arcs):
+    measured = points if traced is None else traced
+    arcs = [corner(measured, edge, edges[(i + 1) % len(edges)], orientation) for i, edge in enumerate(edges)]
+    if any(arc is None for arc in arcs):
         return None
-    radius = float(np.mean([arc["radius"] for arc in arcs]))
-    if all(abs(arc["radius"] - radius) <= max(1.0, 0.03 * radius) for arc in arcs):
-        for i, arc in enumerate(arcs):               # one corner radius, as drawn
+    if traced is None:
+        if any(arc["radius"] < 2 for arc in arcs):
+            return None
+    else:
+        for i, arc in enumerate(arcs):
+            if arc["radius"] < SHARP:                # the two edges simply meet
+                (p, u), (q, v) = edges[i][2:], edges[(i + 1) % len(edges)][2:]
+                det = u[0] * v[1] - u[1] * v[0]
+                if abs(det) < 1e-6:
+                    return None
+                meet = p + u * (((q - p)[0] * v[1] - (q - p)[1] * v[0]) / det)
+                arc.update(radius=0.0, p0=meet, p1=meet.copy())
+    rounded_ones = [(i, arc) for i, arc in enumerate(arcs) if arc["radius"] > 0]
+    if not rounded_ones:
+        return None
+    radius = float(np.mean([arc["radius"] for _, arc in rounded_ones]))
+    if all(abs(arc["radius"] - radius) <= max(1.0, 0.03 * radius) for _, arc in rounded_ones):
+        for i, arc in rounded_ones:                  # one corner radius, as drawn
             u, v = edges[i][3], edges[(i + 1) % len(edges)][3]
             side = 1.0 if arc["turn"] > 0 else -1.0
             if abs(arc["turn"]) < 175:
@@ -182,8 +203,10 @@ def rebuild(points, step):
         previous, (_, _, middle, direction) = arcs[i - 1], edges[i]
         if float((arc["p0"] - previous["p1"]) @ direction) < -1.0:
             return None                              # neighbouring arcs overlap: not this construction
-        pieces.append({"kind": "line", "p0": previous["p1"].copy(), "p1": arc["p0"].copy(), "join": "tangent",
-                       "carrier": (middle, direction)})
+        pieces.append({"kind": "line", "p0": previous["p1"].copy(), "p1": arc["p0"].copy(),
+                       "join": "tangent" if arc["radius"] > 0 else "corner", "carrier": (middle, direction)})
+        if arc["radius"] == 0:
+            continue
         pieces.append({"kind": "arc", "p0": arc["p0"].copy(), "p1": arc["p1"].copy(), "center": arc["center"],
                        "radius": arc["radius"], "sweep": 1.0 if arc["turn"] > 0 else -1.0, "join": "tangent"})
     return pieces
