@@ -135,7 +135,13 @@ def wrap(s, width, role, size, unit='mm'):
             cur = word
         else:
             cur = trial
-    return out + ([cur] if cur else [])
+    out += [cur] if cur else []
+    # no widow: a last line of one word takes the word before it, when both fit and two words stay above
+    if len(out) > 1 and len(out[-1].split()) == 1 and len(out[-2].split()) > 2:
+        head, last = out[-2].rsplit(' ', 1)
+        if not f or f.adv(f'{last} {out[-1]}') * k <= width:
+            out[-2:] = [head, f'{last} {out[-1]}']
+    return out
 
 
 PLACED = {}   # piece name -> [(kind, layout or words, box)], for the checks at the end
@@ -804,8 +810,8 @@ for folder, p, use in PIECES:
         least = cfg.get('min_size', {}).get(L, {}).get('mm')
         if least and p.unit == 'mm' and box[2] < least - .05:
             problems.append(f'{p.name}: {L} logo is {box[2]:.0f} mm wide, under its {least:g} mm minimum')
-CHECK = cfg['_dir'] / 'checks'
-CHECK.mkdir(exist_ok=True)
+CHECK = pathlib.Path(cfg['checks']) if cfg.get('checks') else cfg['_dir'] / 'checks'   # variations keep their own
+CHECK.mkdir(parents=True, exist_ok=True)
 if shutil.which('pdftoppm') and HAS_FONTS:
     from PIL import Image, ImageDraw
     tiles = []

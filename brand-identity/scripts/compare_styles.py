@@ -9,6 +9,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from PIL import Image, ImageDraw
 from common import die
 import styles
+import variants
 
 PIECES = [('print', 'business-card-front'), ('print', 'letterhead-a4'), ('print', 'folder-cover'), ('screen', 'social-post'),
           ('screen', 'cover-banner'), ('screen', 'link-preview')]
@@ -25,16 +26,7 @@ if not cfg.get('graphic'):
 here = pathlib.Path(__file__).resolve().parent
 rows = []
 for style in styles.STYLES:
-    out = brand.parent / 'work' / 'styles' / style
-    tmp = brand.with_name(f'.{brand.stem}.{style}.json')
-    tmp.write_text(json.dumps({**cfg, 'art_direction': style, 'out': str(out)}))
-    try:
-        for script in ('logo_package.py', 'build_templates.py'):
-            run = subprocess.run([sys.executable, here / script, tmp], capture_output=True, text=True)
-            if run.returncode:
-                die(f'{script} failed for {style}: {(run.stderr or run.stdout)[-600:]}')
-    finally:
-        tmp.unlink(missing_ok=True)
+    out = variants.build(brand, {**cfg, 'art_direction': style}, f'styles/{style}')
     tiles = []
     for folder, name in PIECES:
         pdf = out / 'templates' / folder / f'{name}.pdf'

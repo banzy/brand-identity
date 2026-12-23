@@ -3,6 +3,7 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
 
 ```jsonc
 {
+  "audit": {}, "directions": [],   // the creative stage before production: see creative-process.md
   "directives": ["optional extra instructions from the client, in their own words; binding, checked in review"],
   "name": "Brand", "tagline": "", "web": "example.com", "language": "en", "version": "0.1",
   "source": "logo.svg", "out": "deliverables",

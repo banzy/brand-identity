@@ -211,7 +211,7 @@ def p_cover():
     body = art_ + place(18, 18, 110, 32, LOCKUP, 'reversed', 'left top')
     # keep hyphenated words whole in the big headline
     headline = re.sub(r'(\S+-\S+)', r'<span style="white-space:nowrap">\1</span>', TAG or NAME)
-    body += txt(18, 100, 128 if GRAPHIC else 150, headline, 38, text_on(DARK), 700, HF, 'line-height:1.05')
+    body += txt(18, 100, 128 if GRAPHIC else 150, headline, 38, text_on(DARK), 700, HF, 'line-height:1.05;text-wrap:balance')
     body += txt(18, 178, 180, f'{T["guidelines"]} · {T["version"]} {cfg.get("version", "0.1")}', 11, text_on(DARK))
     page('cover', body, bg=DARK, listed=False, head=False, folio=False)
 
