@@ -36,6 +36,16 @@ COMPOSE = {
     },
 }
 
+# Campaign formats (poster, story, billboard) are new, so classic composes them too.
+KEY = {'poster': {'graphic': ('band', 0, .58)}, 'story': {'graphic': ('band', 0, .6)}, 'billboard': {'graphic': ('side', .6, 0)}}
+COMPOSE['bold'].update(KEY)
+COMPOSE['corner'].update({'poster': {'graphic': ('corner', .3, .56)}, 'story': {'graphic': ('corner', .3, .6)},
+                          'billboard': {'graphic': ('corner', .62, .25)}})
+
+
+def campaign(cfg, piece):
+    return composition(cfg, piece) or KEY[piece]
+
 
 def name_of(cfg):
     style = cfg.get('art_direction', 'classic')

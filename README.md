@@ -16,6 +16,9 @@ vector ("vectorise this logo") and it stops there.
 **It offers a choice first.** After a short audit it builds two or three creative directions, one page each, around
 your unchanged logo; you pick one and the identity is produced from it.
 
+**It shows the brand at work.** A key visual, the stationery laid out together and posters on a wall, with an
+editable A3 poster and a story.
+
 **It derives, it does not decorate.** The unit, colours, type, graphic element and tone come from what
 your logo is made of, so applications look related even where the logo is small or absent. It never
 redraws or retypes the logo: it groups, places and recolours the original vectors. Anything that would
