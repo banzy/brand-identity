@@ -84,7 +84,8 @@ before handing over.
 
 ## Limits
 
-The guide PDF is for reading: open `templates/` to edit. Illustrator does not read PDF layers, so the layered
+The guide PDF is for reading: open `templates/` to edit. A rebuild regenerates `templates/`; files you changed or
+added there are first copied to `templates-backup/`, next to `brand.json`. Illustrator does not read PDF layers, so the layered
 files are the SVGs; the PDFs are for print and still open with live text and plain paths.
 
 CMYK values and Pantone matches are estimates to proof before printing. Mockups are flat drawings with

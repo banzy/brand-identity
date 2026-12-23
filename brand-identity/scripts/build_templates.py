@@ -14,7 +14,7 @@ Writes, for each application in brand.json:
 Then checks every file (text is live, no bitmaps, renders) and writes checks/templates-*.png contact sheets."""
 import html, json, math, pathlib, re, shutil, struct, subprocess, sys, tempfile, os
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from common import load_config, rel, norm, cmyk, contrast, text_on, die
+from common import load_config, rel, norm, cmyk, contrast, text_on, die, back_up_edits, record_generated
 try:
     import editable as E
 except ImportError as e:   # fontTools missing
@@ -50,7 +50,11 @@ APPS = cfg.get('applications', ['stationery', 'envelopes', 'documents', 'email',
 LOGO_USE = cfg.get('logo_use', 'lockup')      # 'symbol': the symbol alone wherever the full logo is not required
 SYM = 'symbol' if 'symbol' in man['layouts'] else 'primary'
 DST = OUT / 'templates'
-for sub in ('print', 'screen', 'office', 'swatches', 'fonts'):
+FOLDERS = ('print', 'screen', 'office', 'swatches', 'fonts')
+BACKUP, EDITED = back_up_edits(DST, FOLDERS, cfg['_dir'] / 'templates-backup')
+if BACKUP:
+    print(f'NOTE: {len(EDITED)} file(s) in templates/ were changed or added since the last build. Copies are in {BACKUP}')
+for sub in FOLDERS:
     shutil.rmtree(DST / sub, ignore_errors=True)
     (DST / sub).mkdir(parents=True, exist_ok=True)
 
@@ -745,6 +749,7 @@ if shutil.which('pdftoppm') and HAS_FONTS:
             sheet.paste(im, (x, y))
             d.text((x, y + 428), name, fill='#ffffff')
         sheet.save(CHECK / f'templates-{n // 12 + 1}.png')
+record_generated(DST, FOLDERS)
 print(f'{len(PIECES)} pieces -> {DST} ({"svg + pdf" if HAS_FONTS else "svg only"}); office: {", ".join(office_made) or "none"}')
 for n in notes:
     print('NOTE:', n)

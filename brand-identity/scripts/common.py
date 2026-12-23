@@ -1,5 +1,5 @@
 """Shared helpers: config, colour maths, SVG reading and rendering."""
-import copy, io, json, pathlib, re, shutil, subprocess, sys
+import copy, hashlib, io, json, pathlib, re, shutil, subprocess, sys, time
 import xml.etree.ElementTree as ET
 from PIL import Image
 
@@ -26,6 +26,43 @@ def load_config(path):
 
 def rel(cfg, p):
     return (cfg['_dir'] / p).resolve()
+
+
+# ---- hand edits -----------------------------------------------------------
+# A build records what it wrote, so the next one can tell hand-edited files from its own output.
+RECORD = '.generated.json'
+
+
+def _hashes(root, folders):
+    return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+            for folder in folders for p in sorted((root / folder).rglob('*'))
+            if p.is_file() and p.name != '.DS_Store'}
+
+
+def record_generated(root, folders):
+    (root / RECORD).write_text(json.dumps(_hashes(root, folders), indent=1))
+
+
+def back_up_edits(root, folders, backups):
+    """Copy every file the last build did not write, or that changed since, to a new folder under backups.
+    Without a record (output of an older version, or an interrupted first build) every file is copied.
+    Returns (folder, files), or (None, []) when there is nothing to keep."""
+    try:
+        written = json.loads((root / RECORD).read_text())
+    except (OSError, ValueError):
+        written = {}
+    edited = [name for name, digest in _hashes(root, folders).items() if written.get(name) != digest]
+    if not edited:
+        return None, []
+    stamp = time.strftime('%Y%m%d-%H%M%S')
+    dest, n = backups / stamp, 1
+    while dest.exists():
+        n += 1
+        dest = backups / f'{stamp}-{n}'
+    for name in edited:
+        (dest / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(root / name, dest / name)
+    return dest, edited
 
 
 # ---- colour ---------------------------------------------------------------
