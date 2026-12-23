@@ -1239,8 +1239,10 @@ templates/swatches/ .ase palette"""
     if HAS_SITE:
         tree += "\nwebsite/     static first page"
     n = tree.count('\n') + 1
-    fs = 10 if n <= 8 else 7.5                     # the templates add lines: keep the list inside its box
-    body = box(18, 48, 135, 62 if HAS_SITE else 55, f'<pre style="font:{fs}pt/{1.9 if n <= 8 else 1.6} monospace;margin:0">{tree}</pre>', f'background:{TINT};padding:6mm;border-radius:2mm')
+    high = 62 if HAS_SITE else 55
+    lead = 1.9 if n <= 8 else 1.45                 # every extra folder adds a line: size the list to its box
+    fs = round(min(10, (high - 12) / (n * lead * .353)), 2)
+    body = box(18, 48, 135, high, f'<pre style="font:{fs}pt/{lead} monospace;margin:0">{tree}</pre>', f'background:{TINT};padding:6mm;border-radius:2mm;overflow:hidden')
     body += txt(165, 48, 114, f"{cfg['slug']}-<b>layout</b>-<b>colour</b><br><br>layout: {', '.join(man['layouts'])}<br>colour: {', '.join(man['variants'])}", 10, GREY)
     pts = content.get('open_points', [])
     if any(k in cfg and not cfg[k].get('approved') for k in ('strategy', 'voice')):
