@@ -1228,6 +1228,8 @@ templates/print/   editable SVG + print PDF
 templates/screen/  social and web images
 templates/office/  Word, PowerPoint
 templates/swatches/ .ase palette"""
+        if cfg.get('graphic'):
+            tree += "\ntemplates/graphic/ the graphic element on its own"
     if icons.settings(cfg):
         tree += "\ntemplates/icons/   interface icons (SVG)"
     if motion.settings(cfg):

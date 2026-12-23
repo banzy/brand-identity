@@ -122,6 +122,11 @@ Art direction). Set `art_direction` in `brand.json`; `classic` is the default.
     python3 <skill>/scripts/build_guide.py brand.json
     python3 <skill>/scripts/render_check.py brand.json
 
+**Everything is vector and editable.** Every item the guide shows needs a file in `templates/` with live text and
+vector shapes: if you add a `custom_pages` item, make its editable SVG too. Word and PowerPoint carry the logo as SVG
+(PNG only as the fallback for older programs). Bitmaps are only for what cannot be vector: photos, the MP4 and GIF,
+favicons, and the email signature (mail programs do not show SVG).
+
 **The guide PDF shows the applications; it is not a file anyone can edit** (a browser prints it, so every
 mockup is clipped and its text split into pieces). What the client edits and sends to print is `templates/`:
 for every piece a layered SVG (Background, Graphic, Logo, Text; live text; plain vector paths) and a print PDF

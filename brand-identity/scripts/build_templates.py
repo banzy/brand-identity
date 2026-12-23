@@ -57,7 +57,7 @@ APPS = sectors.applications(cfg)
 LOGO_USE = cfg.get('logo_use', 'lockup')      # 'symbol': the symbol alone wherever the full logo is not required
 SYM = 'symbol' if 'symbol' in man['layouts'] else 'primary'
 DST = OUT / 'templates'
-FOLDERS = ('print', 'screen', 'office', 'swatches', 'fonts', 'icons', 'motion', 'illustrations')
+FOLDERS = ('print', 'screen', 'office', 'swatches', 'fonts', 'icons', 'motion', 'illustrations', 'graphic')
 BACKUP, EDITED = back_up_edits(DST, FOLDERS, cfg['_dir'] / 'templates-backup')
 if BACKUP:
     print(f'NOTE: {len(EDITED)} file(s) in templates/ were changed or added since the last build. Copies are in {BACKUP}')
@@ -380,7 +380,10 @@ def post_kit():
     p = new('carousel-1', 'Carousel, first slide', DARK)
     mark(p, 'reversed')
     block(p, T['post_story'], 400, 118, ink_dark)
-    text(p, W - m, m + 10, T['post_swipe'] + ' →', 34, 'heading', ink_dark, align='right')   # the foot is the graphic's
+    text(p, W - m - 56, m + 10, T['post_swipe'], 34, 'heading', ink_dark, align='right')   # the foot is the graphic's
+    y = m + 29                       # the arrow is drawn: many brand fonts have no arrow character
+    for x1, y1 in ((W - m - 36, y), (W - m - 16, y - 12), (W - m - 16, y + 12)):
+        p.line(x1, y1, W - m, y, ink_dark, 4, 'Text')
     fill(p, ('band', 0, .66), True)
 
     p = new('carousel-2', 'Carousel, a middle slide (duplicate it for each point)', light)
@@ -413,6 +416,42 @@ def campaign(p, kind, m, top):
 
 def poster():
     campaign(piece('print', 'poster-a3', 297, 420, 'Poster A3 · 297 × 420 mm (also scales to A2 and A1)'), 'poster', 24, 24)
+
+
+def billboard():
+    p = piece('print', 'billboard', 600, 300, 'Billboard 6 × 3 m, drawn at 1:10 (print at 1000%)', bleed=0)
+    p.rect(0, 0, 600, 300, DARK)
+    logo(p, 27, 27, 204, 60, 'reversed', 'brand', 'left top')
+    lines, size = fit_lines(TAG or NAME, 330, 190, 'mm', most=2)
+    text(p, 27, 126, lines, size, 'heading', text_on(DARK), leading=1.08)
+    if GRAPHIC:
+        composed(p, styles.campaign(cfg, 'billboard'), True)
+
+
+def email():
+    p = piece('screen', 'newsletter-header', 1200, 330, 'Newsletter header · 1200 × 330 px (shown 600 px wide)', 'px')
+    p.rect(0, 0, 1200, 330, DARK)
+    logo(p, 80, 80, 520, 170, 'reversed', 'brand', 'left center')
+    graphic(p, 760, 30, 400, 270, True, 'right center')
+
+
+def app():
+    light = TINT if TINT != DARK else WHITE
+    p = piece('screen', 'app-splash', 1170, 2532, 'App opening screen · 1170 × 2532 px', 'px')
+    p.rect(0, 0, 1170, 2532, DARK)
+    logo(p, 335, 880, 500, 500, 'reversed', 'symbol')
+    if 'symbol' in man['layouts']:          # without a symbol the logo is already the name
+        text(p, 585, 1480, NAME, fit_size(NAME, 900, 'heading', 96, 'px'), 'heading', text_on(DARK), align='center')
+    p = piece('screen', 'app-home', 1170, 2532, 'App screen layout · 1170 × 2532 px (empty boxes stand for your content)', 'px')
+    p.rect(0, 0, 1170, 2532, WHITE)
+    logo(p, 90, 130, 520, 140, 'colour', 'brand', 'left center')
+    p.rect(90, 360, 990, 620, DARK, r=48)
+    graphic(p, 520, 520, 510, 420, True, 'right bottom')
+    for i in range(4):
+        y = 1050 + i * 300
+        p.rect(90, y, 990, 250, light, r=36)
+        p.rect(150, y + 75, 640, 30, '#c9c9cf', r=15)
+        p.rect(150, y + 145, 420, 30, '#c9c9cf', r=15)
 
 
 def social():
@@ -487,6 +526,32 @@ def vehicles():
     p.rect(0, 0, 600, 400, WHITE, bleed=True)
     logo(p, 60, 50, 480, 220, 'colour', 'brand', words_at=300)
     text(p, 300, 300, WEB, fit_size(WEB, 500, 'body', 90), align='center')
+    kinds = cfg.get('vehicles', ['car', 'truck'])
+    if 'car' in kinds:
+        p = piece('print', 'car-door-decal', 600, 250, 'Car door decal · 600 × 250 mm, transparent', bleed=0)
+        logo(p, 30, 25, 540, 200, 'colour', 'brand')
+    on_primary = 'white' if contrast(WHITE, PRIMARY) >= 3 else 'colour'
+    if 'truck' in kinds:
+        p = piece('print', 'lorry-side', 4200, 2100, 'Lorry side panel · 4200 × 2100 mm (scale to the body template)', bleed=0)
+        p.rect(0, 0, 4200, 2100, PRIMARY)
+        p.rect(0, 1850, 4200, 250, DARK)
+        logo(p, 900, 280, 2400, 950, on_primary, 'brand', words_at=1420)
+        text(p, 2100, 1450, WEB, fit_size(WEB, 3200, 'heading', 620), 'heading', brand_text_on(PRIMARY, DARK, 3), align='center')
+    p = piece('print', 'rear-window-film', 1000, 400, 'Rear window film · 1000 × 400 mm, transparent, for tinted glass', bleed=0)
+    p.preview_bg = DARK
+    logo(p, 100, 60, 800, 280, 'white', 'brand')
+    p = piece('print', 'vehicle-pass', 85, 55, 'Vehicle pass · 85 × 55 mm')
+    p.rect(0, 0, 85, 55, WHITE, bleed=True)
+    logo(p, 7, 6, 36, 13, 'colour', 'brand', 'left top')
+    text(p, 7, 24, T['pass_title'], 9, 'heading')
+    text(p, 7, 32, T['pass_no'], 7.5, colour=GREY)
+    text(p, 7, 38, T['pass_valid'], 7.5, colour=GREY)
+    p.rect(7, 46, 71, 1.6, ACCENT)
+    p = piece('print', 'fleet-number', 150, 150, 'Fleet number · 150 mm circle; the magenta line is the cut path', bleed=0)
+    p.circle(75, 75, 75, DARK)
+    logo(p, 47, 18, 56, 40, 'reversed', 'symbol')
+    text(p, 75, 72, '00', 130, 'heading', text_on(DARK), align='center')
+    p.circle(75, 75, 73, None, 'Cut line', '#ff00ff', .5)
 
 
 def merch():
@@ -525,6 +590,11 @@ def packaging():
     if TAG:
         text(p, 35, 50, wrap(TAG, 60, 'body', 9), 9, align='center')
     text(p, 35, 66, WEB, 6, colour=GREY, align='center')
+    p = piece('print', 'box-front', 240, 208, 'Box front panel · 240 × 208 mm (fit to the converter\'s die line)')
+    p.rect(0, 0, 240, 208, DARK, bleed=True)
+    logo(p, 40, 49, 160, 110, 'reversed', 'brand')
+    p = piece('print', 'bag-print', 250, 250, 'Paper bag print area · 250 × 250 mm, transparent, one colour', bleed=0)
+    logo(p, 20, 20, 210, 210, 'mono', 'brand')
 
 
 def menu():
@@ -603,12 +673,13 @@ def sector_kit(name):
 
 
 BUILDERS = {**{k: (lambda k=k: sector_kit(k)) for k in kits.KITS}, 'menu': menu, 'table': table, 'uniforms': uniforms, 'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
-            'signage': signage, 'vehicles': vehicles, 'merch': merch, 'packaging': packaging}
+            'signage': signage, 'vehicles': vehicles, 'merch': merch, 'packaging': packaging, 'email': email, 'app': app}
 for a in APPS:
     if a in BUILDERS:
         BUILDERS[a]()
 
 poster()
+billboard()
 
 notes = []
 for folder, p, use in PIECES:
@@ -672,6 +743,17 @@ def graphic_png(dark=False):
     dst = DST / 'office' / ('graphic-dark.png' if dark else 'graphic.png')
     subprocess.run(['rsvg-convert', '-w', '1200', str(GRAPHIC_DARK if dark else GRAPHIC), '-o', str(dst)], check=True)
     return dst
+
+
+def vector_pictures(name):
+    """Put the SVG behind every logo and graphic bitmap in an Office file."""
+    import office_vector
+    pairs = [(png(L, v), OUT / 'logo/svg' / f"{cfg['slug']}-{L}-{v}.svg") for L in man['layouts'] for v in man['variants']]
+    if GRAPHIC:
+        pairs += [(DST / 'office' / 'graphic.png', GRAPHIC), (DST / 'office' / 'graphic-dark.png', GRAPHIC_DARK)]
+    left = office_vector.embed(DST / 'office' / name, pairs)[1]
+    if left:
+        notes.append(f'office/{name}: {", ".join(left)} stays a bitmap there, because Office cannot draw it faithfully')
 
 
 def office():
@@ -760,6 +842,7 @@ def office():
         p.add_run(T['person']).bold = True
         p.add_run('\n' + T['role'])
         d.save(DST / 'office' / 'letterhead.docx')
+        vector_pictures('letterhead.docx')
         made.append('letterhead.docx')
 
         d = base()
@@ -797,6 +880,7 @@ def office():
         d.add_paragraph()
         d.add_paragraph('Payment details and the legally required fields for your country go here.', 'Brand small')
         d.save(DST / 'office' / 'invoice.docx')
+        vector_pictures('invoice.docx')
         made.append('invoice.docx')
 
     try:
@@ -905,6 +989,7 @@ def office():
     for para in s.shapes.title.text_frame.paragraphs:
         para.font.size = PPt(28)
     prs.save(DST / 'office' / 'presentation.pptx')
+    vector_pictures('presentation.pptx')
     for f in (DST / 'office').glob('graphic*.png'):
         f.unlink()
     return made + ['presentation.pptx']
@@ -925,7 +1010,8 @@ lines = [f'{NAME} · editable templates', '=' * 40, '',
          '   print/*.pdf   SEND THESE TO THE PRINTER. Real size, bleed and crop marks, fonts embedded, text still live.',
          '                 After editing an SVG, export a new PDF (PDF/X-4, 3 mm bleed, crop marks) from your program.',
          '   screen/       social and web images: edit the .svg, upload the .png.',
-         '   office/       Word letterhead and invoice, PowerPoint deck: for everyday use by the team.'
+         '   office/       Word letterhead and invoice, PowerPoint deck: for everyday use by the team.\n'
+         '                 Logos are vector in Microsoft 365 and Office 2019 or later (right-click > Convert to Shape to edit).'
          if office_made else '   office/       (not made: install python-docx and python-pptx and run build_templates.py again)',
          '   swatches/     the palette as an Adobe Swatch Exchange file (.ase) for Illustrator, InDesign, Photoshop, Affinity,',
          '                 and as a text list. CMYK values are mathematical estimates: proof them before printing.', '',
@@ -1045,6 +1131,9 @@ if DRAWN:
     for name in DRAWN[0]:
         drawing = illustration.svg(name, colours, DRAWN[1], (ICONS or (0, 'round'))[1], attrs='width="240" height="180"')
         (DST / 'illustrations' / f'{name}.svg').write_text(drawing + '\n')
+if GRAPHIC:                                 # the graphic element on its own, to place in new work
+    for name, source in (('graphic', GRAPHIC), ('graphic-on-dark', GRAPHIC_DARK)):
+        shutil.copy(source, DST / 'graphic' / f'{name}{pathlib.Path(source).suffix}')
 record_generated(DST, FOLDERS)
 print(f'{len(PIECES)} pieces -> {DST} ({"svg + pdf" if HAS_FONTS else "svg only"}); office: {", ".join(office_made) or "none"}')
 for n in notes:
