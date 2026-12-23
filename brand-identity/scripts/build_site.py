@@ -5,7 +5,7 @@ at phone, tablet and desktop widths. Run after logo_package.py and before build_
 Usage: build_site.py brand.json"""
 import base64, html, io, json, os, re, shutil, subprocess, sys
 from PIL import Image
-from common import load_config, rel, norm, die, contrast, text_on
+from common import load_config, rel, norm, die, contrast, text_on, brand_text_on
 
 cfg = load_config(sys.argv[1] if len(sys.argv) > 1 else die(__doc__))
 OUT, SLUG = cfg['_out'], cfg['slug']
@@ -22,7 +22,7 @@ if SITE.exists():
 C = cfg['colours']
 DARK, PRIMARY = norm(C['dark']), norm(C['primary'])
 ACCENT, TINT = norm(C.get('accent', PRIMARY)), norm(C.get('tint', '#f3f3f1'))
-INK = '#111111' if contrast('#111111', '#ffffff') >= contrast(DARK, '#ffffff') else DARK
+INK = DARK if min(contrast(DARK, '#ffffff'), contrast(DARK, TINT)) >= 7 else '#111111'   # the brand's own dark when it reads well
 NAME, WEB = html.escape(cfg['name']), cfg.get('web', 'example.com')
 CONTACT = cfg.get('contact', {})
 strategy, voice = cfg.get('strategy', {}), cfg.get('voice', {})
@@ -97,7 +97,7 @@ lively = [c for c in swatches if contrast(c, DARK) >= 4.5 and c != on_dark and m
 accent_dark = max(lively, key=lambda c: max(__import__('common').rgb(c)) - min(__import__('common').rgb(c))) if lively else on_dark   # a colour from the palette that holds on dark
 accent_light = ACCENT if contrast(ACCENT, '#ffffff') >= 4.5 and contrast(ACCENT, TINT) >= 4.5 else INK
 pairs = [('body text on white', INK, '#ffffff'), ('body text on tint', INK, TINT), ('link on white', link, '#ffffff'),
-         ('text on dark', on_dark, DARK), ('button text on primary', text_on(PRIMARY), PRIMARY),
+         ('text on dark', on_dark, DARK), ('button text on primary', brand_text_on(PRIMARY, DARK), PRIMARY),
          ('eyebrow on tint', accent_light, TINT),
          ('accent on dark', accent_dark, DARK)]
 bad = [(n, round(contrast(a, b), 2)) for n, a, b in pairs if contrast(a, b) < 4.5]
@@ -182,7 +182,7 @@ body += (f'<footer class="site-footer"><div class="wrap foot"><img src="{foot_sr
 
 photo_css = (f'.hero{{background:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.62)),url("{photo}") center/cover}}' if photo else '')
 CSS = f"""{font_css}:root{{--dark:{DARK};--primary:{PRIMARY};--tint:{TINT};--ink:{INK};--link:{link};--accent:{accent_light};--accent-dark:{accent_dark};
---on-dark:{text_on(DARK)};--on-primary:{text_on(PRIMARY)};--hf:{HF};--bf:{BF};--wrap:72rem;--gap:clamp(1rem,3vw,2rem)}}
+--on-dark:{text_on(DARK)};--on-primary:{brand_text_on(PRIMARY, DARK)};--hf:{HF};--bf:{BF};--wrap:72rem;--gap:clamp(1rem,3vw,2rem)}}
 *,*::before,*::after{{box-sizing:border-box}}
 html{{scroll-behavior:smooth;-webkit-text-size-adjust:100%}}
 @media (prefers-reduced-motion:reduce){{html{{scroll-behavior:auto}}}}
@@ -200,7 +200,7 @@ h1{{font-size:clamp(2.25rem,5.4vw,3.9rem);font-weight:700}} h2{{font-size:clamp(
 p{{margin:0 0 1em}} .nb{{white-space:nowrap}}
 .site-header{{background:#fff;border-bottom:1px solid rgba(0,0,0,.12)}}
 .bar{{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem var(--gap);padding:.75rem 0}}
-.brand{{display:block;flex:none}}
+.brand{{display:block;flex:none;max-width:100%}} .brand img{{max-width:100%;height:auto}}
 nav{{flex:1 1 auto}} nav ul{{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;list-style:none;margin:0;padding:0}}
 nav a{{color:var(--ink);text-decoration:none;font-weight:500;padding:.5rem 0;display:inline-block}} nav a:hover{{text-decoration:underline}}
 .btn{{display:inline-block;background:var(--primary);color:var(--on-primary);font:600 1rem/1 var(--bf);padding:1rem 1.5rem;border-radius:.4rem;text-decoration:none;border:2px solid var(--primary)}}

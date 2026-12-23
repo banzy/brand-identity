@@ -4,7 +4,7 @@ Usage: build_guide.py brand.json      -> deliverables/guide.html (then run rende
 import html, itertools, json, pathlib, re, shutil, sys
 import vehicles as V
 import digital
-from common import load_config, rel, norm, rgb, cmyk, contrast, text_on, die
+from common import load_config, rel, norm, rgb, cmyk, contrast, text_on, brand_text_on, card_logo_width, die, Logo, fitted, keep_clear, clear_ratio
 
 cfg = load_config(sys.argv[1] if len(sys.argv) > 1 else die(__doc__))
 SKILL = pathlib.Path(__file__).resolve().parent.parent
@@ -128,6 +128,17 @@ def graphic(x, y, w, h, dark=False, opacity=1):
     if not GRAPHIC:
         return ''
     return box(x, y, w, h, img(GRAPHIC_DARK if dark else GRAPHIC, 'width:100%;height:100%;object-fit:contain'), f'opacity:{opacity}')
+
+
+def graphic_near(logo_zone, x, y, w, h, dark=False):
+    """The graphic element beside a logo placed (centred) in logo_zone: moved or reduced to stay out of its clear space."""
+    if not GRAPHIC:
+        return ''
+    L = brand_layout(logo_zone[2] / logo_zone[3])
+    r = fitted(logo_zone, man['layouts'][L]['aspect'])
+    vb = Logo(OUT / (GRAPHIC_DARK if dark else GRAPHIC)).vb
+    zone = keep_clear((x, y, w, h), vb[2] / vb[3], r, clear_ratio(cfg, man, L) * r[3])
+    return graphic(*zone, dark) if zone else ''
 
 
 def photo(x, y, w, h, i, extra=''):
@@ -306,7 +317,7 @@ def p_palette():
         if s.get('pantone'):
             info += f'<br>≈ {s["pantone"]}'
         info += f'<br>{contrast(c, "#fff"):.1f}:1 / {contrast(c, "#000"):.1f}:1' if big else ''
-        inner = f'<div style="font:700 {13 if big else 10}pt {HF}">{s["name"]}</div><div style="font:500 {7.5 if big else 6.5}pt/1.6 monospace">{info}</div>'
+        inner = f'<div style="font:700 {13 if big else 10}pt {HF}">{s["name"]}</div><div style="font:500 {7.5 if big else 6.5}pt/1.6 {BF};font-variant-numeric:tabular-nums">{info}</div>'
         return box(x, y, w, h, inner, f'background:{c};color:{text_on(c)};padding:3.5mm;display:flex;flex-direction:column;justify-content:space-between;border:.25mm solid {LINE};border-radius:2mm')
 
     body = ''
@@ -359,8 +370,8 @@ def p_photo():
 
 # ---- applications ----------------------------------------------------------
 def a_stationery():
-    front = place(14, 12, 57, 28, None, 'reversed') + graphic(55, 36, 28, 18, True)
-    back = (place(65, 6, 14, 14, SYM) + txt(7, 7, 55, T['person'], 11, weight=700, font=HF) + txt(7, 13, 55, T['role'], 7.5, GREY)
+    front = place(14, 12, 57, 28, None, 'reversed') + graphic_near((14, 12, 57, 28), 55, 36, 28, 18, True)
+    back = (place(79 - (bw := 14 if SYM == 'symbol' else card_logo_width(cfg, SYM)), 6, bw, 14, SYM, pos='center' if SYM == 'symbol' else 'right top') + txt(7, 7, 55, T['person'], 11, weight=700, font=HF) + txt(7, 13, 55, T['role'], 7.5, GREY)
             + txt(7, 33, 70, f'{PHONE}<br>{EMAIL}<br>{WEB}<br>{T["address"]}', 7, GREY))
     sheet = (place(12, 10, 36, 16, LOCKUP, pos='left top') + txt(62, 11, 32, f'{WEB}<br>{T["address"]}', 5.5, GREY, extra='text-align:right')
              + txt(12, 37, 70, f'{T["client"]}<br>{T["address"]}<br><br><b>{T["subject"]}</b><br><br>{T["dear"]}', 6.5)
@@ -394,11 +405,14 @@ def a_documents():
     page('documents', body, bg=TINT)
 
 
+BUTTON = ((cfg.get('website') or {}).get('cta') or {}).get('label') or WEB   # real words only: the client's action, else the address
+
+
 def a_email():
     sig = (txt(8, 10, 120, f'{T["dear"]}', 9) + lines(8, 18, 110, 4, 4) + txt(8, 38, 60, T['regards'], 9) + place(8, 50, 24, 24, SYM)
            + box(37, 50, .4, 24, '', f'background:{LINE}') + txt(41, 51, 90, f'<b>{T["person"]}</b><br>{T["role"]} · {NAME}<br>{PHONE}<br>{EMAIL}<br>{WEB}', 8.5, GREY))
     news = (box(0, 0, 109, 30, '', f'background:{DARK}') + place(8, 6, 46, 18, None, 'reversed', 'left') + photo(0, 30, 109, 45, 0)
-            + txt(8, 83, 93, TAG or NAME, 15, weight=700, font=HF) + lines(8, 101, 93, 4, 4) + box(8, 120, 36, 9, '', f'background:{PRIMARY};border-radius:1.5mm'))
+            + txt(8, 83, 93, TAG or NAME, 15, weight=700, font=HF) + lines(8, 101, 93, 4, 4) + box(8, 120, 44, 9, BUTTON, f'background:{PRIMARY};color:{brand_text_on(PRIMARY, DARK)};border-radius:1.5mm;font:700 8pt/9mm {BF};text-align:center;white-space:nowrap;overflow:hidden'))
     body = paper(18, 48, 140, 100, sig) + cap(18, 151, T['signature'], 140) + paper(170, 44, 109, 145, news) + cap(170, 191, T['newsletter'], 100)
     page('email', body, bg=TINT)
 
@@ -430,7 +444,7 @@ def a_website():
 
 
 def a_social():
-    p1 = place(6, 6, 16, 16, SYM, 'white') + txt(6, 40, 54, TAG or NAME, 16, text_on(PRIMARY), 700, HF)
+    p1 = place(6, 6, 16, 16, SYM, 'white') + txt(6, 40, 54, TAG or NAME, 16, brand_text_on(PRIMARY, DARK, 3), 700, HF)
     p2 = photo(0, 0, 66, 46, 1) + box(0, 46, 66, 20, '', 'background:#fff') + place(8, 49, 50, 14, None)
     banner = place(10, 9, 60, 26, None, 'reversed', 'left') + txt(10, 38, 100, TAG, 11, text_on(DARK), 700, HF) + graphic(118, 3, 66, 48, True)
     site = (place(4, 3, 30, 11, None, pos='left') + box(50, 6, 13, 5, '', f'background:{PRIMARY};border-radius:1mm') + photo(0, 17, 67, 24, 0)
@@ -617,6 +631,9 @@ def p_fleet():
             r = fit(L, z['logo'], .9)
             sx, sy, sw, sh = z['sill']
             wx, wy, ww, ws = z['web']
+            top, k = wy - .75 * web_size(ww, ws), clear_ratio(cfg, man, L)
+            if r[1] + r[3] * (1 + k) > top:      # a tall logo: reduce it until the web address is out of its clear space
+                r = fit(L, (z['logo'][0], 39, z['logo'][2], (top - 39) / (1 + k)))
             live = f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="{band}"/>' + limg(L, variant, r) + vtext(wx, wy, WEB, web_size(ww, ws), ink)
             art = V.truck_side('ft', body_c, live)[0]
         body += vsvg(x, 52 + (57 - w * vbx[1] / vbx[0]) / 2 if kind == 'car' else 50, w, vbx, art) + cap(x, 110, label, w)
@@ -631,7 +648,7 @@ def p_fleet():
             + txt(5, 21, 45, T['pass_no'], 6.5, GREY) + txt(5, 26, 45, T['pass_valid'], 6.5, GREY) + box(5, 31, 46, 1.2, '', f'background:{ACCENT}'))
     tiles.append((paper(3, 5, 54, 34, card, '#fff'), T['pass'], '#e6e8ec'))
     badge = (box(14, 6, 32, 32, '', f'background:{DARK};border-radius:50%') + place(21, 9, 18, 9, SYM, 'reversed')
-             + txt(14, 20, 32, '00', 13, text_on(DARK, DARK), 700, HF, 'text-align:center'))
+             + txt(14, 21.5, 32, '00', 13, text_on(DARK, DARK), 700, HF, 'text-align:center'))
     tiles.append((badge, T['fleetno'], '#e6e8ec'))
     for i, (art, label, bg) in enumerate(tiles):
         tx = 18 + i * 66

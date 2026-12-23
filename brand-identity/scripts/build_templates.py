@@ -14,7 +14,7 @@ Writes, for each application in brand.json:
 Then checks every file (text is live, no bitmaps, renders) and writes checks/templates-*.png contact sheets."""
 import html, json, math, pathlib, re, shutil, struct, subprocess, sys, tempfile, os
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from common import load_config, rel, norm, cmyk, contrast, text_on, die, back_up_edits, record_generated
+from common import load_config, rel, norm, cmyk, contrast, text_on, brand_text_on, card_logo_width, die, back_up_edits, record_generated, fitted, keep_clear, overlap, clear_ratio
 try:
     import editable as E
 except ImportError as e:   # fontTools missing
@@ -105,6 +105,13 @@ def text(p, x, top, lines, size, role='body', colour=None, align='left', leading
     mm = size / E.PT if p.unit == 'mm' else size
     asc = f.asc
     p.text(x, top + mm * asc, lines, size, f, colour or DARK, layer=layer, align=align, leading=leading, tracking=tracking)
+    if hasattr(f, 'width'):
+        ls = lines.split('\n') if isinstance(lines, str) else lines
+        w = max((f.width(l, mm, tracking) for l in ls), default=0)
+        left = x - (w / 2 if align == 'center' else w if align == 'right' else 0)
+        base = top + mm * asc      # from the top of the capitals to just under the last baseline
+        box = (left, base - mm * f.cap, w, mm * (f.cap + .2 + leading * (len(ls) - 1)))
+        PLACED.setdefault(p.name, []).append(('text', ls[0] if ls else '', box))
 
 
 def fit_size(s, width, role, size, unit='mm'):
@@ -130,6 +137,9 @@ def wrap(s, width, role, size, unit='mm'):
     return out + ([cur] if cur else [])
 
 
+PLACED = {}   # piece name -> [(kind, layout or words, box)], for the checks at the end
+
+
 # ---- logo and graphic -----------------------------------------------------------------------------------
 ART = {}
 
@@ -152,12 +162,20 @@ def layout_for(mode, w, h):
     return best(w / h)
 
 
-def logo(p, x, y, w, h, variant='colour', mode='brand', align='center'):
+def logo(p, x, y, w, h, variant='colour', mode='brand', align='center', words_at=None):
+    """words_at: the top of the text under the logo; a tall logo is reduced until that text is out of its clear space."""
     L = layout_for(mode, w, h)
+    if words_at is not None:
+        k, a = clear_ratio(cfg, man, L), man['layouts'][L]['aspect']
+        r = fitted((x, y, w, h), a)
+        if r[1] + r[3] * (1 + k) > words_at:
+            h = (words_at - y) / (1 + k)
     parts = None
     if L not in ('symbol', 'wordmark') and cfg.get('parts', {}).get('symbol') and cfg['parts'].get('wordmark'):
         parts = {'symbol': cfg['parts']['symbol'], 'text': cfg['parts']['wordmark']}
-    return p.art(art(OUT / 'logo/svg' / f"{cfg['slug']}-{L}-{variant}.svg"), x, y, w, h, 'Logo', align, label='Logo', parts=parts)
+    box = p.art(art(OUT / 'logo/svg' / f"{cfg['slug']}-{L}-{variant}.svg"), x, y, w, h, 'Logo', align, label='Logo', parts=parts)
+    PLACED.setdefault(p.name, []).append(('logo', L, box))
+    return box
 
 
 GRAPHIC = rel(cfg, cfg['graphic']['file']) if cfg.get('graphic') else None
@@ -165,8 +183,16 @@ GRAPHIC_DARK = rel(cfg, cfg['graphic'].get('file_on_dark', cfg['graphic']['file'
 
 
 def graphic(p, x, y, w, h, dark=False, align='center'):
-    if GRAPHIC:
-        p.art(art(GRAPHIC_DARK if dark else GRAPHIC), x, y, w, h, 'Graphic', align, label='Graphic')
+    """The graphic element, moved or reduced when it would enter the clear space of a logo already on the piece."""
+    if not GRAPHIC:
+        return
+    a = art(GRAPHIC_DARK if dark else GRAPHIC)
+    zone = (x, y, w, h)
+    for kind, L, box in PLACED.get(p.name, []):
+        if kind == 'logo' and zone:
+            zone = keep_clear(zone, a.vb[2] / a.vb[3], box, clear_ratio(cfg, man, L) * box[3])
+    if zone:
+        PLACED.setdefault(p.name, []).append(('graphic', '', p.art(a, *zone, 'Graphic', align, label='Graphic')))
 
 
 # ---- the pieces ------------------------------------------------------------------------------------------
@@ -186,7 +212,8 @@ def stationery():
     graphic(p, 55, 36, 28, 18, True)
     p = piece('print', 'business-card-back', 85, 55, 'Business card, back · 85 × 55 mm')
     p.rect(0, 0, 85, 55, WHITE, bleed=True)
-    logo(p, 64, 6, 15, 15, 'colour', 'symbol', 'right top')
+    lw = card_logo_width(cfg, SYM)
+    logo(p, 79 - lw, 6, lw, 15, 'colour', 'symbol', 'right top')
     text(p, 7, 7, T['person'], 11, 'heading')
     text(p, 7, 13.5, T['role'], 7.5, colour=GREY)
     text(p, 7, 33, [PHONE, EMAIL, WEB, T['address']], 7, colour=GREY)
@@ -243,10 +270,10 @@ def social():
     words = TAG or NAME
     size = 92
     lines = wrap(words, 884, 'heading', size, 'px')
-    text(p, 98, 1080 - 98 - size * 1.15 * len(lines), lines, size, 'heading', text_on(PRIMARY), leading=1.15)
+    text(p, 98, 1080 - 98 - size * 1.15 * len(lines), lines, size, 'heading', brand_text_on(PRIMARY, DARK, 3), leading=1.15)
     p = px('profile-picture', 400, 400, 'Profile picture · 400 × 400 px (platforms crop it to a circle)')
-    p.rect(0, 0, 400, 400, PRIMARY)
-    logo(p, 90, 90, 220, 220, 'white', 'symbol')
+    p.rect(0, 0, 400, 400, norm(C.get('icon_bg', DARK)))        # the app icon's colours, as the guide shows it
+    logo(p, 90, 90, 220, 220, cfg.get('icon_variant', 'reversed'), 'symbol')
     p = px('cover-banner', 1584, 396, 'Cover banner · 1584 × 396 px (LinkedIn; keep text away from the left third on mobile)')
     p.rect(0, 0, 1584, 396, DARK)
     logo(p, 84, 72, 560, 170, 'reversed', 'brand', 'left center')
@@ -288,16 +315,16 @@ def vehicles():
         p = piece('print', f'van-door-decal-{body}', 1000, 900, f'Van sliding-door decal, {label} · 1000 × 900 mm, transparent: '
                   'cut vinyl or printed film; scale to the vehicle template', bleed=0)
         p.preview_bg = DARK if body == 'dark' else None
-        logo(p, 100, 60, 800, 560, variant, 'brand')
+        logo(p, 100, 60, 800, 560, variant, 'brand', words_at=690)
         size = fit_size(WEB, 880, 'body', 240)
         text(p, 500, 690, WEB, size, colour=ink, align='center')
         p = piece('print', f'van-rear-decal-{body}', 1200, 400, f'Van rear decal, {label} · 1200 × 400 mm, transparent', bleed=0)
         p.preview_bg = DARK if body == 'dark' else None
-        logo(p, 400, 30, 400, 230, variant, 'brand')
+        logo(p, 400, 30, 400, 230, variant, 'brand', words_at=290)
         text(p, 600, 290, WEB, fit_size(WEB, 1000, 'body', 180), colour=ink, align='center')
     p = piece('print', 'magnetic-sign', 600, 400, 'Magnetic door sign · 600 × 400 mm')
     p.rect(0, 0, 600, 400, WHITE, bleed=True)
-    logo(p, 60, 50, 480, 220, 'colour', 'brand')
+    logo(p, 60, 50, 480, 220, 'colour', 'brand', words_at=300)
     text(p, 300, 300, WEB, fit_size(WEB, 500, 'body', 90), align='center')
 
 
@@ -472,7 +499,8 @@ def office():
         # header: logo left, web and address right; footer: legal line and the graphic element
         t = s.header.add_table(1, 2, Mm(162))
         no_borders(t)
-        t.cell(0, 0).paragraphs[0].add_run().add_picture(str(png(lock, 'colour')), width=Mm(62))
+        t.cell(0, 0).paragraphs[0].add_run().add_picture(str(png(lock, 'colour')),
+                                                           width=Mm(min(62, 28 * man['layouts'][lock]['aspect'])))   # a tall logo must not reach the letter
         r = t.cell(0, 1).paragraphs[0]
         r.alignment = WD_ALIGN_PARAGRAPH.RIGHT
         r.style = small
@@ -617,7 +645,8 @@ def office():
                 ph.left, ph.width = PMm(20), PMm(180)
                 if idx == 0:
                     ph.top, ph.height = (PMm(72), PMm(36)) if ph.placeholder_format.idx == 0 else (PMm(110), PMm(20))
-        add_pic(lay, png(best(2.5) if idx == 0 and LOGO_USE != 'symbol' else SYM, 'reversed'), PMm(20), PMm(16), PMm(70 if idx == 0 and LOGO_USE != 'symbol' else 24))
+        L = best(2.5) if idx == 0 and LOGO_USE != 'symbol' else SYM
+        add_pic(lay, png(L, 'reversed'), PMm(20), PMm(16), PMm(min(70, 40 * man['layouts'][L]['aspect']) if L != SYM else 24))
         if GRAPHIC and idx == 0:
             add_pic(lay, graphic_png(True), W - PMm(130), H - PMm(120), PMm(110))
     for lay in list(layouts)[1:2] + list(layouts)[3:]:
@@ -721,6 +750,20 @@ for folder, p, use in PIECES:
             got = subprocess.run(['pdftotext', str(DST / folder / f'{p.name}.pdf'), '-'], capture_output=True, text=True).stdout
             if not got.strip():
                 problems.append(f'{p.name}.pdf: text not readable as text')
+# what a printer or an art director would send back: things on top of the logo, or in its clear space, or too small
+tight = []
+for folder, p, use in PIECES:
+    placed = PLACED.get(p.name, [])
+    for _, L, box in [q for q in placed if q[0] == 'logo']:
+        for kind, words, other in [q for q in placed if q[0] != 'logo']:
+            what = 'the graphic element' if kind == 'graphic' else f'"{words}"'
+            if overlap(box, other) > .01 * box[3]:
+                problems.append(f'{p.name}: {what} runs into the logo')
+            elif overlap(box, other, clear_ratio(cfg, man, L) * box[3]) > .02 * box[3]:
+                tight.append(f'{p.name}: {what}')
+        least = cfg.get('min_size', {}).get(L, {}).get('mm')
+        if least and p.unit == 'mm' and box[2] < least - .05:
+            problems.append(f'{p.name}: {L} logo is {box[2]:.0f} mm wide, under its {least:g} mm minimum')
 CHECK = cfg['_dir'] / 'checks'
 CHECK.mkdir(exist_ok=True)
 if shutil.which('pdftoppm') and HAS_FONTS:
@@ -754,5 +797,7 @@ print(f'{len(PIECES)} pieces -> {DST} ({"svg + pdf" if HAS_FONTS else "svg only"
 for n in notes:
     print('NOTE:', n)
 print('template problems:', '; '.join(problems) if problems else 'none')
+if tight:
+    print('inside the logo clear space:', '; '.join(tight))
 if shutil.which('pdftoppm'):
     print('look at', CHECK / 'templates-*.png')

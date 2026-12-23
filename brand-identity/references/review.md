@@ -36,5 +36,9 @@ on full-colour backgrounds · white artwork for dark grounds shown on a dark gro
 reads (`template problems: none` means live text and no bitmaps) · placeholders, not invented details · the Word and
 PowerPoint files open and follow the brand (render them with LibreOffice when it is installed).
 
+**What the checkers catch**: text or the graphic element running into a logo (guide and templates), and, in the
+templates, logos under their minimum size and text inside the clear space (`inside the logo clear space`). Clear space in
+the guide's mockups, and anything about taste, is still yours to judge by eye.
+
 **Output**: real PDF pages checked (not browser screenshots; shadows that look fine in Chrome can print as
 grey blocks, so use borders) · page count at least 10 · fonts loaded.
