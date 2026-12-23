@@ -16,6 +16,9 @@ vector ("vectorise this logo") and it stops there.
 **It offers a choice first.** After a short audit it builds two or three creative directions, one page each, around
 your unchanged logo; you pick one and the identity is produced from it.
 
+**It covers icons and photos.** An editable icon set with round or square ends to suit your logo, and a photo
+style page with framing rules and a list of what to shoot first.
+
 **It gives you next week's posts.** Seven editable social templates (announcement, quote, event, photo and a
 three-slide carousel) on one margin and type scale.
 

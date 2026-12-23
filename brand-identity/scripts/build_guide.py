@@ -4,6 +4,7 @@ Usage: build_guide.py brand.json      -> deliverables/guide.html (then run rende
 import html, itertools, json, pathlib, re, shutil, sys
 import vehicles as V
 import digital
+import icons
 import sectors
 import social as SOC
 from common import load_config, rel, norm, rgb, cmyk, contrast, text_on, brand_text_on, card_logo_width, die, Logo, fitted, keep_clear, clear_ratio
@@ -421,6 +422,71 @@ def p_photo():
     for i, it in enumerate(content.get('photo_rules', [])[:3]):
         body += txt(18 + i * 88, 160, 82, f'<b>{it["title"]}</b><br>{it["text"]}', 9, GREY)
     page('photo', body, content.get('leads', {}).get('photo', ''))
+
+
+def p_icons():
+    found = icons.settings(cfg)
+    if not found:
+        return
+    names, style, weight = found
+    def icon(name, colour, x, y, size):
+        return box(x, y, size, size, icons.svg(name, colour, style, weight, 'style="width:100%;height:100%;display:block"'))
+    body = ''
+    for i, name in enumerate(names[:24]):
+        x, y = 18 + (i % 6) * 27, 46 + (i // 6) * 27
+        body += box(x, y, 24, 24, '', f'background:{TINT};border-radius:2mm') + icon(name, DARK, x + 5.5, y + 5.5, 13)
+    # one icon large on its grid, then the set at interface sizes
+    grid = ''.join(f'<path d="M{i} 0V24M0 {i}H24" stroke="{LINE}" stroke-width=".05" fill="none"/>' for i in range(25))
+    keyline = f'<rect x="2" y="2" width="20" height="20" fill="none" stroke="{PRIMARY}" stroke-width=".12"/>'
+    body += box(186, 46, 93, 93, f'<svg viewBox="0 0 24 24" style="width:100%;height:100%;display:block">{grid}{keyline}</svg>')
+    body += icon('pin' if 'pin' in names else names[0], DARK, 186, 46, 93)
+    body += cap(186, 141, T['icon_grid'], 93)
+    for row, (bg, colour) in enumerate(((TINT, DARK), (DARK, text_on(DARK)))):
+        y = 157 + row * 15
+        body += box(18, y, 159, 12, '', f'background:{bg};border-radius:2mm')
+        for i, name in enumerate(names[:10]):
+            body += icon(name, colour, 24 + i * 15, y + 3, 6)
+    body += cap(18, 189, T['icon_small'], 159)
+    rules = ''.join(f'<b style="color:{DARK}">{T[k]}</b> {T[k + "_rule"]}<br>' for k in ('icon_one', 'icon_label', 'icon_contrast'))
+    body += box(186, 157, 93, 34, f'<p>{rules}</p>')
+    page('icons', body)
+
+
+def shot_diagram(kind):
+    """A schematic of a framing, drawn in the brand's tints: a diagram, never a stand-in photograph."""
+    ink, soft = DARK, PRIMARY
+    words = f'<path d="M6 10H38M6 15H30" stroke="{ink}" stroke-width="2.6" fill="none"/>'
+    shapes = {
+        'shot_space': words + f'<circle cx="40" cy="54" r="17" fill="{soft}"/>',
+        'shot_detail': f'<circle cx="38" cy="46" r="34" fill="{soft}"/><circle cx="38" cy="46" r="13" fill="{ink}"/>',
+        'shot_above': (f'<circle cx="30" cy="38" r="21" fill="#fff"/><circle cx="30" cy="38" r="12" fill="{soft}"/>'
+                       f'<circle cx="47" cy="62" r="8" fill="{ink}"/><path d="M8 58V76" stroke="{ink}" stroke-width="2"/>'),
+        'shot_people': (f'<circle cx="24" cy="28" r="8" fill="{ink}"/><path d="M10 80V52A14 14 0 0 1 38 52V80Z" fill="{ink}"/>'
+                        f'<path d="M36 54H56" stroke="{soft}" stroke-width="5" fill="none"/><path d="M0 66H60" stroke="{ink}" stroke-width="1"/>'),
+    }[kind]
+    return f'<svg viewBox="0 0 60 80" style="width:100%;height:100%;display:block">{shapes}</svg>'
+
+
+def p_photostyle():
+    own = cfg.get('photography', {})
+    if own is False:
+        return
+    body = ''
+    for i, key in enumerate(('shot_space', 'shot_detail', 'shot_above', 'shot_people')):
+        x = 18 + i * 49
+        body += box(x, 46, 45, 60, shot_diagram(key), f'background:{TINT};border-radius:2mm;overflow:hidden')
+        body += cap(x, 108, f'<b>{T[key]}</b><br>{T[key + "_rule"]}', 45)
+    rules = own.get('rules') or content.get('photo_rules') or [{'title': T[k], 'text': T[k + '_rule']}
+                                                            for k in ('photo_light', 'photo_colour', 'photo_truth')]
+    for i, it in enumerate(rules[:3]):
+        body += txt(18 + i * 66, 138, 61, f'<b>{it["title"]}</b><br>{it["text"]}', 9, GREY)
+    shots = own.get('shots') or T.get(f'shots_{sectors.name_of(cfg)}') or T['shots']
+    body += box(218, 46, 61, 140, f'<b style="font:700 11pt {HF};color:{DARK}">{T["shot_list"]}</b>'
+                f'<ol style="margin:3mm 0 0;padding-left:5mm;font:9pt/1.5 {BF};color:{GREY}">'
+                + ''.join(f'<li style="margin-bottom:2mm">{s}</li>' for s in shots[:8]) + '</ol>',
+                f'background:{TINT};border-radius:2mm;padding:5mm')
+    body += cap(18, 185, T['diagram_note'], 190)
+    page('photostyle', body)
 
 
 # ---- the brand at work -----------------------------------------------------
@@ -1052,6 +1118,8 @@ templates/print/   editable SVG + print PDF
 templates/screen/  social and web images
 templates/office/  Word, PowerPoint
 templates/swatches/ .ase palette"""
+    if icons.settings(cfg):
+        tree += "\ntemplates/icons/   interface icons (SVG)"
     if 'digital' in cfg:
         tree += f"\n{cfg['slug']}.tokens.json  design tokens"
     if HAS_SITE:
@@ -1075,7 +1143,7 @@ templates/swatches/ .ase palette"""
 p_cover()
 CORE = ([p_idea] + ([p_strategy] if cfg.get('strategy') else []) + ([p_voice] if cfg.get('voice') else [])
         + [p_primary, p_construction, p_space, p_variants, p_colourv, p_misuse, p_palette] + ([p_contrast] if 'digital' in cfg else [])
-        + [p_type, p_graphic, p_photo, p_keyvisual])
+        + [p_type, p_graphic, p_icons, p_photo, p_photostyle, p_keyvisual])
 for fn in CORE:
     fn()
 APP_FNS = {n[2:]: f for n, f in list(globals().items()) if n.startswith('a_')}

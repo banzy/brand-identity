@@ -24,6 +24,7 @@ cfg = load_config(sys.argv[1] if len(sys.argv) > 1 else die(__doc__))
 if cfg.get('templates') is False:
     print('templates: false in brand.json, nothing built')
     sys.exit(0)
+import icons
 import sectors
 import social as SOC
 import styles
@@ -53,7 +54,7 @@ APPS = sectors.applications(cfg)
 LOGO_USE = cfg.get('logo_use', 'lockup')      # 'symbol': the symbol alone wherever the full logo is not required
 SYM = 'symbol' if 'symbol' in man['layouts'] else 'primary'
 DST = OUT / 'templates'
-FOLDERS = ('print', 'screen', 'office', 'swatches', 'fonts')
+FOLDERS = ('print', 'screen', 'office', 'swatches', 'fonts', 'icons')
 BACKUP, EDITED = back_up_edits(DST, FOLDERS, cfg['_dir'] / 'templates-backup')
 if BACKUP:
     print(f'NOTE: {len(EDITED)} file(s) in templates/ were changed or added since the last build. Copies are in {BACKUP}')
@@ -1001,6 +1002,10 @@ if shutil.which('pdftoppm') and HAS_FONTS:
             sheet.paste(im, (x, y))
             d.text((x, y + 428), name, fill='#ffffff')
         sheet.save(CHECK / f'templates-{n // 12 + 1}.png')
+ICONS = icons.settings(cfg)
+if ICONS:
+    for name in ICONS[0]:
+        (DST / 'icons' / f'{name}.svg').write_text(icons.svg(name, DARK, *ICONS[1:], attrs='width="24" height="24"') + '\n')
 record_generated(DST, FOLDERS)
 print(f'{len(PIECES)} pieces -> {DST} ({"svg + pdf" if HAS_FONTS else "svg only"}); office: {", ".join(office_made) or "none"}')
 for n in notes:

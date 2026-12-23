@@ -59,6 +59,13 @@ crop, overlay, rotate or remake artwork; do not put the logo in a sentence
 or a new shape; keep contrast. Apply the same respect to this brand's own
 pictures and mark.
 
+## Built in
+- **Icons** (`icons`): an interface set on a 24-unit grid, shown in the guide and written to `templates/icons/`.
+  Set `style` from the logo: `square` for a mark with sharp ends and corners, `round` otherwise; `weight` near
+  the mark's own lightest stroke. It is a general set, not a drawing of this logo: say so.
+- **Photo style** (`photography`): framing diagrams, three rules and a shot list. Rewrite the rules and the list
+  for this client. Never fill the gap with stock or generated pictures presented as the client's.
+
 ## Write into `brand.json`
 Extend `content.photo_rules`. Illustration, icon and motion notes have no built-in page: put them on a
 `custom_pages` entry when the user needs them. If there is nothing licensed to show, say so on the
