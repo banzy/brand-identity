@@ -5,6 +5,7 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
 {
   "icons": {"style": "round", "weight": 2, "names": []},   // "square" for a sharp, angular mark; false for none
   "photography": {"rules": [{"title": "", "text": ""}], "shots": [""]},   // defaults by sector; false for no page
+  "motion": {"style": "rise", "seconds": 3},   // rise | fade | grow (default follows style); false for none
   "sector": "restaurant",   // restaurant | shop | trades | practice: adds that kit; see applications.md
   "menu": {"sections": [{"title": "", "items": [{"name": "", "desc": "", "price": ""}]}], "note": ""},   // the client's own; placeholders if absent
   "wayfinding": [""],   // the client's own sign words, at most five
