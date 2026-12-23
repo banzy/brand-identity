@@ -22,8 +22,9 @@ style page with framing rules and a list of what to shoot first.
 **It gives you next week's posts.** Seven editable social templates (announcement, quote, event, photo and a
 three-slide carousel) on one margin and type scale.
 
-**It knows a restaurant needs a menu.** With `"sector": "restaurant"` it adds a menu, table items and aprons,
-editable, using your dishes and prices.
+**It knows a restaurant needs a menu.** Set a sector and it adds what that business needs, as editable files:
+restaurant (menu, table items, aprons), shop (tags, labels, window), trades (hoarding, workwear, decals) or
+practice (report cover, appointment card, badge, door sign).
 
 **It shows the brand at work.** A key visual, the stationery laid out together and posters on a wall, with an
 editable A3 poster and a story.
