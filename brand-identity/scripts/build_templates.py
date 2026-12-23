@@ -25,6 +25,7 @@ if cfg.get('templates') is False:
     print('templates: false in brand.json, nothing built')
     sys.exit(0)
 import sectors
+import social as SOC
 import styles
 SKILL = pathlib.Path(__file__).resolve().parent.parent
 OUT = cfg['_out']
@@ -303,20 +304,101 @@ def documents():
     text(p, 20, 274, T['legal'], 7, colour=GREY)
 
 
+def fit_lines(words, width, size, unit='px', most=3, role='heading'):
+    """(lines, size): the largest size up to `size` at which words set in `most` lines with no word too wide."""
+    weight = 700 if role == 'heading' else 400
+    while True:
+        lines = wrap(words, width, role, size, unit)
+        f = font(role, weight)
+        k = size if unit == 'px' else size / E.PT
+        if size <= 12 or (len(lines) <= most and all(not f or f.adv(line) * k <= width for line in lines)):
+            return lines, size
+        size *= .95
+
+
+def post_kit():
+    """Seven posts on one margin and one type scale, so a feed made from them looks like one brand."""
+    W, H, m = SOC.W, SOC.H, 96
+    width = W - 2 * m
+    light = TINT if TINT != DARK else WHITE
+    ink_dark, ink_primary = text_on(DARK), brand_text_on(PRIMARY, DARK)
+    mark_primary = 'white' if contrast(WHITE, PRIMARY) >= 3 else 'colour'
+
+    def new(name, use, ground):
+        p = piece('screen', name, W, H, f'{use} · {W} × {H} px', 'px')
+        p.rect(0, 0, W, H, ground)
+        return p
+
+    # a compact symbol stands 150 px tall; a wide wordmark is sized by its width instead, or it would be tiny
+    aspect = man['layouts']['symbol' if 'symbol' in man['layouts'] else 'primary']['aspect']
+    mh = min(150, 420 / aspect)
+    mw = mh * aspect
+
+    def mark(p, variant, x=m, y=m):
+        logo(p, x, y, mw, mh, variant, 'symbol', 'left top')
+
+    def block(p, words, y, size, colour, most=3, role='heading'):
+        """Words from y down; returns where they end."""
+        lines, size = fit_lines(words, width, size, 'px', most, role)
+        text(p, m, y, lines, size, role, colour, leading=1.15)
+        return y + size * 1.15 * len(lines)
+
+    def fill(p, spot, dark):
+        if GRAPHIC:
+            composed(p, {'graphic': spot}, dark)
+
+    p = new('post-announcement', 'Announcement', DARK)
+    mark(p, 'reversed')
+    text(p, m, 370, T['post_new'], 40, 'heading', PRIMARY if contrast(PRIMARY, DARK) >= 3 else ink_dark)
+    end = block(p, T['post_headline'], 440, 104, ink_dark)
+    text(p, m, end + 40, WEB, 32, colour=ink_dark)
+    fill(p, ('corner', .4, .7), True)
+
+    p = new('post-quote', 'Quote: use real words, with permission', light)
+    text(p, m, 150, '“', 300, 'heading', PRIMARY if contrast(PRIMARY, light) >= 2 else DARK)
+    end = block(p, T['post_quote'], 420, 76, DARK, most=5)
+    text(p, m, end + 50, T['post_author'], 34, colour=DARK)
+    mark(p, 'colour', m, H - m - mh)
+
+    p = new('post-event', 'Event or date', PRIMARY)
+    mark(p, mark_primary)
+    block(p, T['post_date'], 440, 300, brand_text_on(PRIMARY, DARK, 3), most=1)
+    end = block(p, T['post_event'], 830, 96, brand_text_on(PRIMARY, DARK, 3), most=2)
+    text(p, m, end + 36, T['post_when'], 36, 'heading', ink_primary)
+
+    p = new('post-photo', 'Photo post: put your photo over the grey field', light)
+    p.rect(0, 0, W, 930, '#c9c7c2', 'Graphic')
+    text(p, W / 2, 450, T['post_photo'], 36, colour='#222222', align='center')
+    block(p, T['post_caption'], 1000, 62, DARK, most=2)
+    text(p, m, H - m - 30, WEB, 28, colour=DARK)
+    logo(p, W - m - mw * .85, H - m - mh * .85, mw * .85, mh * .85, 'colour', 'symbol', 'right bottom')
+
+    p = new('carousel-1', 'Carousel, first slide', DARK)
+    mark(p, 'reversed')
+    block(p, T['post_story'], 400, 118, ink_dark)
+    text(p, W - m, m + 10, T['post_swipe'] + ' →', 34, 'heading', ink_dark, align='right')   # the foot is the graphic's
+    fill(p, ('band', 0, .66), True)
+
+    p = new('carousel-2', 'Carousel, a middle slide (duplicate it for each point)', light)
+    text(p, m, m, '01', 170, 'heading', PRIMARY if contrast(PRIMARY, light) >= 3 else DARK)
+    end = block(p, T['post_point'], 520, 84, DARK)
+    block(p, T['post_body'], end + 60, 42, DARK, most=5, role='body')
+    mark(p, 'colour', m, H - m - mh)
+
+    p = new('carousel-3', 'Carousel, last slide', DARK)
+    logo(p, 240, 300, 600, 380, 'reversed', 'brand')
+    lines, size = fit_lines(T['post_close'], width, 72)
+    text(p, W / 2, 800, lines, size, 'heading', ink_dark, align='center', leading=1.15)
+    text(p, W / 2, 800 + size * 1.15 * len(lines) + 40, WEB, 36, colour=ink_dark, align='center')
+
+
 def campaign(p, kind, m, top):
     """Logo, one headline and the graphic element, sized from the piece."""
     unit = 'px' if p.unit == 'px' else 'mm'
     p.rect(0, 0, p.w, p.h, DARK, bleed=bool(p.bleed))
     logo(p, m, top, p.w * .5, p.h * .12, 'reversed', 'brand', 'left top')
     words, width = TAG or NAME, p.w - 2 * m
-    size = p.w * (.11 if unit == 'px' else .3)          # px, or points on a millimetre page
-    while size > 12:
-        lines = wrap(words, width, 'heading', size, unit)
-        if len(lines) <= 3 and all(len(wrap(w, width, 'heading', size, unit)) == 1 for w in words.split()):
-            f = font('heading', 700)
-            if not f or all(f.adv(line) * (size if unit == 'px' else size / E.PT) <= width for line in lines):
-                break
-        size *= .95
+    lines, size = fit_lines(words, width, p.w * (.11 if unit == 'px' else .3), unit)
     y = top + p.h * .2
     leading = size * 1.1 / (1 if unit == 'px' else E.PT)
     text(p, m, y, lines, size, 'heading', text_on(DARK), leading=1.1)
@@ -342,6 +424,7 @@ def social():
          text_on(DARK) if comp else brand_text_on(PRIMARY, DARK, 3), leading=1.15)
     if comp:
         composed(p, comp, True)
+    post_kit()
     campaign(px('story', 1080, 1920, 'Story · 1080 × 1920 px (keep the top and bottom 250 px free of words)'), 'story', 90, 260)
     p = px('profile-picture', 400, 400, 'Profile picture · 400 × 400 px (platforms crop it to a circle)')
     p.rect(0, 0, 400, 400, norm(C.get('icon_bg', DARK)))        # the app icon's colours, as the guide shows it
