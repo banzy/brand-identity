@@ -25,7 +25,9 @@ if cfg.get('templates') is False:
     print('templates: false in brand.json, nothing built')
     sys.exit(0)
 import icons
+import illustration
 import kits
+import motion
 import sectors
 import social as SOC
 import styles
@@ -55,7 +57,7 @@ APPS = sectors.applications(cfg)
 LOGO_USE = cfg.get('logo_use', 'lockup')      # 'symbol': the symbol alone wherever the full logo is not required
 SYM = 'symbol' if 'symbol' in man['layouts'] else 'primary'
 DST = OUT / 'templates'
-FOLDERS = ('print', 'screen', 'office', 'swatches', 'fonts', 'icons')
+FOLDERS = ('print', 'screen', 'office', 'swatches', 'fonts', 'icons', 'motion', 'illustrations')
 BACKUP, EDITED = back_up_edits(DST, FOLDERS, cfg['_dir'] / 'templates-backup')
 if BACKUP:
     print(f'NOTE: {len(EDITED)} file(s) in templates/ were changed or added since the last build. Copies are in {BACKUP}')
@@ -1033,6 +1035,16 @@ ICONS = icons.settings(cfg)
 if ICONS:
     for name in ICONS[0]:
         (DST / 'icons' / f'{name}.svg').write_text(icons.svg(name, DARK, *ICONS[1:], attrs='width="24" height="24"') + '\n')
+MOTION = motion.settings(cfg)
+if MOTION:
+    mark = (OUT / 'logo/svg' / f"{cfg['slug']}-{layout_for('brand', 1, 1)}-reversed.svg")
+    notes += motion.build(DST / 'motion', mark, GRAPHIC_DARK, DARK, *MOTION, f'{NAME} logo intro')
+DRAWN = illustration.settings(cfg)
+if DRAWN:
+    colours = {'brand': PRIMARY, 'ink': DARK, 'soft': TINT, 'paper': WHITE}
+    for name in DRAWN[0]:
+        drawing = illustration.svg(name, colours, DRAWN[1], (ICONS or (0, 'round'))[1], attrs='width="240" height="180"')
+        (DST / 'illustrations' / f'{name}.svg').write_text(drawing + '\n')
 record_generated(DST, FOLDERS)
 print(f'{len(PIECES)} pieces -> {DST} ({"svg + pdf" if HAS_FONTS else "svg only"}); office: {", ".join(office_made) or "none"}')
 for n in notes:

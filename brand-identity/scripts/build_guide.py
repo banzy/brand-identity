@@ -5,7 +5,9 @@ import html, itertools, json, pathlib, re, shutil, sys
 import vehicles as V
 import digital
 import icons
+import illustration
 import kits
+import motion
 import sectors
 import social as SOC
 from common import load_config, rel, norm, rgb, cmyk, contrast, text_on, brand_text_on, card_logo_width, die, Logo, fitted, keep_clear, clear_ratio
@@ -488,6 +490,51 @@ def p_photostyle():
                 f'background:{TINT};border-radius:2mm;padding:5mm')
     body += cap(18, 185, T['diagram_note'], 190)
     page('photostyle', body)
+
+
+def p_motion():
+    found = motion.settings(cfg)
+    frames = [f'templates/motion/frame-{i}.png' for i in range(1, len(motion.STORYBOARD) + 1)]
+    if not found or not all((OUT / f).exists() for f in frames):
+        return
+    style, seconds = found
+    body = ''
+    for i, (frame, t) in enumerate(zip(frames, motion.STORYBOARD)):
+        x = 18 + i * 66.5
+        body += box(x, 46, 61.5, 61.5, img(frame, 'width:100%;height:100%;display:block'), 'border-radius:2mm;overflow:hidden')
+        body += cap(x, 109.5, f'{t:g} s · {T[f"motion_frame_{i + 1}"]}', 61.5)
+    # the easing curve: progress against time
+    x1, y1, x2, y2 = motion.EASE
+    curve = (f'<svg viewBox="-4 -4 108 68" style="width:100%;height:100%;display:block">'
+             f'<path d="M0 0V60H100" stroke="{LINE}" stroke-width=".6" fill="none"/>'
+             f'<path d="M0 60C{x1 * 100} {60 - y1 * 60} {x2 * 100} {60 - y2 * 60} 100 0" stroke="{DARK}" stroke-width="1.4" fill="none"/></svg>')
+    body += box(18, 126, 80, 52, curve)
+    body += cap(18, 180, f'{T["motion_curve"]} cubic-bezier({", ".join(f"{v:g}" for v in motion.EASE)})', 90)
+    facts = [(T['motion_move'], f'{T["motion_style_" + style]} {T["motion_time"].format(move=motion.MOVE, seconds=seconds)}'),
+             (T['motion_never'], T['motion_never_rule']), (T['motion_still'], T['motion_still_rule'])]
+    for i, (title, text) in enumerate(facts):
+        body += txt(112 + i * 57, 128, 53, f'<b>{title}</b><br>{text}', 9, GREY)
+    body += cap(112, 180, T['motion_files'], 167)
+    page('motion', body)
+
+
+def p_illustration():
+    found = illustration.settings(cfg)
+    if not found:
+        return
+    scenes, style = found
+    corners = (icons.settings(cfg) or (0, 'round'))[1]
+    colours = {'brand': PRIMARY, 'ink': DARK, 'soft': TINT, 'paper': '#ffffff'}
+    body = ''
+    for i, name in enumerate(scenes[:6]):
+        x, y = 18 + (i % 3) * 63, 46 + (i // 3) * 68
+        drawing = illustration.svg(name, colours, style, corners, 'style="width:100%;height:100%;display:block"')
+        body += box(x, y, 59, 55, drawing, f'border:.25mm solid {LINE};border-radius:2mm;padding:5mm 4mm')
+        body += cap(x, y + 57, T[f'ill_{name}'], 59)
+    rules = ''.join(f'<p style="margin:0 0 4mm"><b style="color:{DARK}">{T[k]}</b><br>{T[k + "_rule"]}</p>'
+                    for k in ('ill_one', 'ill_where', 'ill_people', 'ill_logo'))
+    body += box(211, 46, 68, 130, rules)
+    page('illustration', body)
 
 
 # ---- the brand at work -----------------------------------------------------
@@ -1183,6 +1230,10 @@ templates/office/  Word, PowerPoint
 templates/swatches/ .ase palette"""
     if icons.settings(cfg):
         tree += "\ntemplates/icons/   interface icons (SVG)"
+    if motion.settings(cfg):
+        tree += "\ntemplates/motion/  logo intro (MP4, GIF, SVG)"
+    if illustration.settings(cfg):
+        tree += "\ntemplates/illustrations/  spot drawings (SVG)"
     if 'digital' in cfg:
         tree += f"\n{cfg['slug']}.tokens.json  design tokens"
     if HAS_SITE:
@@ -1206,7 +1257,7 @@ templates/swatches/ .ase palette"""
 p_cover()
 CORE = ([p_idea] + ([p_strategy] if cfg.get('strategy') else []) + ([p_voice] if cfg.get('voice') else [])
         + [p_primary, p_construction, p_space, p_variants, p_colourv, p_misuse, p_palette] + ([p_contrast] if 'digital' in cfg else [])
-        + [p_type, p_graphic, p_icons, p_photo, p_photostyle, p_keyvisual])
+        + [p_type, p_graphic, p_icons, p_photo, p_photostyle, p_illustration, p_motion, p_keyvisual])
 for fn in CORE:
     fn()
 APP_FNS = {n[2:]: f for n, f in list(globals().items()) if n.startswith('a_')}
