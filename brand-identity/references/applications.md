@@ -37,6 +37,11 @@ write a customer quote for them.
 menu cover, coaster, napkin band, table number, reserved card and apron prints. Ask for the current menu; never
 invent dishes, prices or allergens.
 
+**Also built in:** `"sector": "shop"` (shops, bakeries, food producers: price tag, shelf label, sticker, window
+vinyl, plus packaging), `"trades"` (construction, logistics: hoarding, hi-vis print, hard-hat and tool decals) and
+`"practice"` (clinics, professional services: report cover, appointment card, name badge, door sign). The pieces
+are described once in `scripts/kits.py`. Prices, hours and legal labelling come from the client and local law.
+
 Other sector pages have no built-in template unless the guide script has an `a_<name>` function for them. Until one
 exists, write the page as a `custom_pages` entry from the brand's own colours, type and graphic element, and check
 it like any other page. Do not stretch a template made for another application to fit.

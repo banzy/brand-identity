@@ -23,6 +23,12 @@ SHAPES = {
     'home': '<path d="M4 11L12 4L20 11M6 10V20H18V10M10 20V15H14V20"/>',
     'globe': '<circle cx="12" cy="12" r="9"/><path d="M3 12H21M12 3C8 8 8 16 12 21M12 3C16 8 16 16 12 21"/>',
     'gift': '<rect x="3" y="8" width="18" height="4" rx="@"/><path d="M5 12V21H19V12M12 8V21M12 8C9 8 7 6.5 8 4.5S11.500 4 12 8C12.500 4 15 2.500 16 4.500S15 8 12 8"/>',
+    'bag': '<path d="M5 8H19L20 21H4ZM9 11V6A3 3 0 0 1 15 6V11"/>',
+    'tag': '<path d="M3 12V3H12L21 12L12 21Z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
+    'wrench': '<path d="M14.500 6A4.500 4.500 0 0 1 20 4.500L17 7.500L17.500 9.500L19.500 10L22 7A4.500 4.500 0 0 1 16 12.500L7.500 21L4 17.500L12.500 9A4.500 4.500 0 0 1 14.500 6Z"/>',
+    'helmet': '<path d="M4 17V14A8 8 0 0 1 20 14V17M2 17H22V20H2ZM9.500 7V12M14.500 7V12"/>',
+    'document': '<path d="M5 3H14L19 8V21H5ZM14 3V8H19M8 13H16M8 17H14"/>',
+    'shield': '<path d="M12 3L20 6V11C20 16 17 19.500 12 21C7 19.500 4 16 4 11V6ZM8.500 12L11 14.500L15.500 9.500"/>',
     'cutlery': '<path d="M7 3V21M4.500 3V8A2.500 2.500 0 0 0 9.500 8V3M17 21V3C14.500 4 14 9 14 14H17"/>',
     'cup': '<path d="M5 9H17V15A5 5 0 0 1 12 20H10A5 5 0 0 1 5 15ZM17 10H18A2.500 2.500 0 0 1 18 15H16.500M9 3V6M13 3V6"/>',
     'glass': '<path d="M6 4H18C18 9 15.500 12 12 12S6 9 6 4ZM12 12V20M8 20H16"/>',
@@ -30,7 +36,8 @@ SHAPES = {
 }
 GENERAL = ['home', 'search', 'menu', 'arrow', 'check', 'close', 'info', 'user', 'phone', 'mail', 'pin', 'clock',
            'calendar', 'cart', 'share', 'download', 'globe', 'gift']
-BY_SECTOR = {'restaurant': ['cutlery', 'cup', 'glass', 'fish']}
+BY_SECTOR = {'restaurant': ['cutlery', 'cup', 'glass', 'fish'], 'shop': ['bag', 'tag'],
+             'trades': ['wrench', 'helmet'], 'practice': ['document', 'shield']}
 
 
 def settings(cfg):

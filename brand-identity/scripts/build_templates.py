@@ -25,6 +25,7 @@ if cfg.get('templates') is False:
     print('templates: false in brand.json, nothing built')
     sys.exit(0)
 import icons
+import kits
 import sectors
 import social as SOC
 import styles
@@ -573,7 +574,33 @@ def uniforms():
         logo(p, 10, 10, 240, 160, variant, 'brand')
 
 
-BUILDERS = {'menu': menu, 'table': table, 'uniforms': uniforms, 'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
+def sector_kit(name):
+    for spec in kits.KITS[name]:
+        cut = ' · cut round' if spec['round'] else ''
+        p = piece('print', spec['name'], spec['w'], spec['h'], f'{T[spec["cap"]]} · {spec["w"]} × {spec["h"]} mm{cut}', bleed=spec['bleed'])
+        ground = spec['ground']
+        fill = {'dark': DARK, 'light': TINT, 'white': WHITE, 'primary': PRIMARY, 'hivis': kits.HIVIS}[ground]
+        ink = text_on(DARK) if ground == 'dark' else brand_text_on(PRIMARY, DARK) if ground == 'primary' else DARK
+        variant = {'dark': 'reversed', 'hivis': 'black', 'primary': 'white' if contrast(WHITE, PRIMARY) >= 3 else 'colour'}.get(ground, 'colour')
+        p.rect(0, 0, spec['w'], spec['h'], fill, bleed=bool(spec['bleed']))
+        for el in spec['elements']:
+            if el[0] == 'logo':
+                logo(p, *el[1:5], variant, el[5], el[6])
+            elif el[0] == 'line':
+                p.line(el[1], el[2], el[3], el[2], ink, spec['h'] * .004)
+            elif el[0] == 'text':
+                _, x, y, width, pt, key, role, align = el
+                words = {'@web': WEB, '@phone': PHONE, '@tag': TAG or NAME}.get(key) or T[key]
+                if key == '@tag':
+                    lines, size = fit_lines(words, width, pt, 'mm', role=role)
+                else:
+                    lines, size = words, fit_size(words, width, role, pt)
+                text(p, x, y, lines, size, role, ink, align=align, leading=1.15)
+            elif GRAPHIC:
+                composed(p, {'graphic': el[1:]}, ground == 'dark')
+
+
+BUILDERS = {**{k: (lambda k=k: sector_kit(k)) for k in kits.KITS}, 'menu': menu, 'table': table, 'uniforms': uniforms, 'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
             'signage': signage, 'vehicles': vehicles, 'merch': merch, 'packaging': packaging}
 for a in APPS:
     if a in BUILDERS:

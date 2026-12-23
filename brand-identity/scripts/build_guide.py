@@ -5,6 +5,7 @@ import html, itertools, json, pathlib, re, shutil, sys
 import vehicles as V
 import digital
 import icons
+import kits
 import sectors
 import social as SOC
 from common import load_config, rel, norm, rgb, cmyk, contrast, text_on, brand_text_on, card_logo_width, die, Logo, fitted, keep_clear, clear_ratio
@@ -778,6 +779,68 @@ def a_uniforms():
     body += cap(34, 180, T['apron_dark'], 90) + cap(150, 180, T['apron_light'], 90)
     body += box(250, 60, 31, 110, f'<p><b style="color:{DARK}">{T["apron"]}</b><br>{T["apron_rule"]}</p>')
     page('uniforms', body, bg=TINT)
+
+
+# ---- sector kits described in kits.py ------------------------------------------
+def kit_face(spec, W):
+    """One piece of a sector kit, W mm wide on the page, from the same description as its editable file."""
+    k = W / spec['w']
+    H = spec['h'] * k
+    ground = spec['ground']
+    ink = text_on(DARK) if ground == 'dark' else brand_text_on(PRIMARY, DARK) if ground == 'primary' else DARK
+    variant = {'dark': 'reversed', 'hivis': 'black', 'primary': 'white' if contrast('#fff', PRIMARY) >= 3 else 'colour'}.get(ground, 'colour')
+    out, marks, words = '', [], []
+    for el in spec['elements']:
+        if el[0] == 'logo':
+            _, x, y, w, h, mode, pos = el
+            layout = best(w / h) if mode == 'lockup' else SYM if mode == 'symbol' else brand_layout(w / h)
+            marks.append((layout, (x * k, y * k, w * k, h * k)))
+            out += place(x * k, y * k, w * k, h * k, layout, variant, pos)
+        elif el[0] == 'line':
+            out += box(el[1] * k, el[2] * k, (el[3] - el[1]) * k, max(.15, spec['h'] * .004 * k), '', f'background:{ink}')
+        elif el[0] == 'text':
+            _, x, y, width, pt, key, role, align = el
+            said = {'@web': WEB, '@phone': PHONE, '@tag': TAG or html.escape(cfg['name'])}.get(key) or T[key]
+            size = pt * k
+            if key == '@tag':
+                size = headline_size(width * k, html.unescape(said), size)
+            else:                                        # one line: shrink to the room it has
+                size = min(size, width * k / (max(1, len(html.unescape(said))) * .353 * .6))
+            left = x - width if align == 'right' else x
+            lines = 3 if key == '@tag' else 1
+            words.append((left * k, y * k, width * k, size * .353 * 1.25 * lines))
+            out += txt(left * k, y * k - size * .353 * .12, width * k, said, round(size, 2), ink, 700 if role == 'heading' else 400,
+                       HF if role == 'heading' else BF, f'line-height:1.15;text-align:{align}' + ('' if key == '@tag' else ';white-space:nowrap'))
+        elif GRAPHIC:
+            out = composed({'graphic': el[1:]}, 0, 0, W, H, ground == 'dark', marks, words) + out
+    return out
+
+
+def kit_page(name):
+    body = ''
+    for spec in kits.KITS[name]:
+        x, y, W = spec['at']
+        H = spec['h'] * W / spec['w']
+        fill = {'dark': DARK, 'light': '#fbfaf8' if TINT == DARK else TINT, 'white': '#fff', 'primary': PRIMARY, 'hivis': kits.HIVIS}[spec['ground']]
+        round_ = 'border-radius:50%;' if spec['round'] else ''
+        edge = f'border:.25mm solid {LINE};' if spec['ground'] in ('white', 'light') else ''
+        body += box(x, y, W, H, kit_face(spec, W), f'background:{fill};overflow:hidden;{round_}{edge}')
+        body += cap(x, y + H + 1.5, T[spec['cap']], max(W, 40))
+    x, y, w = kits.RULE_AT[name]
+    body += box(x, y, w, 40, f'<p>{T["kit_" + name + "_rule"]}</p>')
+    page(name, body, bg='#efede9')
+
+
+def a_shop():
+    kit_page('shop')
+
+
+def a_trades():
+    kit_page('trades')
+
+
+def a_practice():
+    kit_page('practice')
 
 
 # ---- vehicles: three pages (the vans, how the livery is built, other vehicles and small items) ------------------
