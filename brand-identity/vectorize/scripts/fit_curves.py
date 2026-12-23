@@ -28,6 +28,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import extract_contours as ec  # noqa: E402
 import geometry as geo  # noqa: E402
+import rounded  # noqa: E402
 import shapes as shp  # noqa: E402
 
 STEP = 0.5  # arc-length spacing, in pixels, of the resampled contour
@@ -939,6 +940,14 @@ def main():
             if not args.no_shapes:
                 size = diagonal_of(contour["loop"])
                 shape = shp.recognise(pieces, contour["loop"], sample_path(pieces), deviation, min(max(1.0, 0.012 * size), 4.0))
+            if shape is None and any(p["kind"] == "curve" for p in pieces) \
+                    and not find_corners(contour["loop"], args.corner_window, args.corner_angle):
+                simpler = rounded.rebuild(smooth_closed(contour["loop"], args.smooth), STEP)
+                if simpler and deviation(sample_path(simpler), contour["loop"])[0] <= rounded.ACCEPT:
+                    pieces = simpler
+                    if not args.no_shapes:
+                        shape = shp.recognise(pieces, contour["loop"], sample_path(pieces), deviation,
+                                              min(max(1.0, 0.012 * diagonal_of(contour["loop"])), 4.0))
             outline = shp.outline(shape) if shape else sample_path(pieces)
             worst, mean = deviation(outline, contour["loop"])
             area_change = abs(abs(polygon_area(outline)) - abs(polygon_area(contour["loop"]))) / abs(polygon_area(contour["loop"]))
