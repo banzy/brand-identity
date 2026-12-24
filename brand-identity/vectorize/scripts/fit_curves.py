@@ -28,6 +28,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import extract_contours as ec  # noqa: E402
 import geometry as geo  # noqa: E402
+import repeats  # noqa: E402
 import rounded  # noqa: E402
 import symmetry  # noqa: E402
 import shapes as shp  # noqa: E402
@@ -892,6 +893,33 @@ def symmetrical(pieces, loop):
     return best[1] if best else pieces
 
 
+def build_contour(contour, args):
+    """(exact figure or None, pieces) for one contour."""
+    args.line_cap = contour["cap"]
+    pieces = [piece for run in contour["runs"] for piece in run_pieces(run, args, contour["tolerance"])]
+    pieces = refit_curves(resolve(fillet(pieces), reach=max(6.0, 6 * contour["tolerance"])))
+    shape = None
+    if not args.no_shapes:
+        size = diagonal_of(contour["loop"])
+        shape = shp.recognise(pieces, contour["loop"], sample_path(pieces), deviation, min(max(1.0, 0.012 * size), 4.0))
+    if shape is None and any(p["kind"] == "curve" for p in pieces):
+        sharp = find_corners(contour["loop"], args.corner_window, args.corner_angle)
+        simpler = rounded.rebuild(smooth_closed(contour["loop"], args.smooth), STEP,
+                                  contour["loop"] if sharp else None)
+        allowed = rounded.ACCEPT
+        if simpler and sharp:       # part of the outline was already right: do not trade it for worse
+            allowed = min(allowed, deviation(sample_path(pieces), contour["loop"])[0])
+        worst, mean = deviation(sample_path(simpler), contour["loop"]) if simpler else (np.inf, np.inf)
+        if worst <= allowed and (not sharp or mean <= rounded.ACCEPT_MEAN):
+            pieces = simpler
+            if not args.no_shapes:
+                shape = shp.recognise(pieces, contour["loop"], sample_path(pieces), deviation,
+                                      min(max(1.0, 0.012 * diagonal_of(contour["loop"])), 4.0))
+    if shape is None:
+        pieces = symmetrical(pieces, contour["loop"])
+    return shape, pieces
+
+
 def recognise_geometry(contours, max_radius):
     """Find circular runs across every contour and apply shared centres, radii, widths and radial ends."""
     arcs, owners = [], []
@@ -1024,31 +1052,17 @@ def main():
     geometry = None if args.no_geometry else recognise_geometry(contours, 2.0 * math.hypot(width, height))
     svg_paths, report, nodes_total = [], [], 0
     fmt = lambda v: ec.number(round(float(v), 2))  # noqa: E731
+    fitted = {id(c): build_contour(c, args) for c in contours}
+    # Repeated free outlines are drawn alike; exact figures are already exact and stay as they are.
+    alike = repeats.unify([c["loop"] for c in contours], [c["area"] for c in contours],
+                          [None if fitted[id(c)][0] else fitted[id(c)][1] for c in contours], deviation, sample_path)
+    for c, pieces in zip(contours, alike):
+        if pieces is not None:
+            fitted[id(c)] = (None, pieces)
     for color, _ in layers:
         built = []
         for contour in (c for c in contours if c["color"] == color):
-            args.line_cap = contour["cap"]
-            pieces = [piece for run in contour["runs"] for piece in run_pieces(run, args, contour["tolerance"])]
-            pieces = refit_curves(resolve(fillet(pieces), reach=max(6.0, 6 * contour["tolerance"])))
-            shape = None
-            if not args.no_shapes:
-                size = diagonal_of(contour["loop"])
-                shape = shp.recognise(pieces, contour["loop"], sample_path(pieces), deviation, min(max(1.0, 0.012 * size), 4.0))
-            if shape is None and any(p["kind"] == "curve" for p in pieces):
-                sharp = find_corners(contour["loop"], args.corner_window, args.corner_angle)
-                simpler = rounded.rebuild(smooth_closed(contour["loop"], args.smooth), STEP,
-                                          contour["loop"] if sharp else None)
-                allowed = rounded.ACCEPT
-                if simpler and sharp:       # part of the outline was already right: do not trade it for worse
-                    allowed = min(allowed, deviation(sample_path(pieces), contour["loop"])[0])
-                worst, mean = deviation(sample_path(simpler), contour["loop"]) if simpler else (np.inf, np.inf)
-                if worst <= allowed and (not sharp or mean <= rounded.ACCEPT_MEAN):
-                    pieces = simpler
-                    if not args.no_shapes:
-                        shape = shp.recognise(pieces, contour["loop"], sample_path(pieces), deviation,
-                                              min(max(1.0, 0.012 * diagonal_of(contour["loop"])), 4.0))
-            if shape is None:
-                pieces = symmetrical(pieces, contour["loop"])
+            shape, pieces = fitted[id(contour)]
             outline = shp.outline(shape) if shape else sample_path(pieces)
             worst, mean = deviation(outline, contour["loop"])
             area_change = abs(abs(polygon_area(outline)) - abs(polygon_area(contour["loop"]))) / abs(polygon_area(contour["loop"]))
