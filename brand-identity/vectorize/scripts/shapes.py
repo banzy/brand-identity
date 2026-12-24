@@ -18,6 +18,8 @@ import geometry as geo
 ANGLE_TOLERANCE = 3.0        # degrees a corner or an orientation may be off
 SIDE_TOLERANCE = 0.03        # relative difference of sides or radii still counted as equal
 SIDE_FLOOR = 2.0             # pixels: differences below this never matter
+ELLIPSE_MEAN = 0.2           # pixels: real ellipses sit at pixel noise (0.14 at most, even from poor JPEG); the
+                             # bowls of an O are squarer or fuller and sit above this
 MAX_SIDES = 12               # regular polygons up to this many sides (more look like circles)
 
 
@@ -396,7 +398,7 @@ def recognise(pieces, loop, built, deviation, limit):
     smooth = reference is loop
     allowed = max(0.8, limit * 0.5) if smooth else limit        # smooth figures must hug the trace closer
     for shape in candidates:
-        worst, _ = deviation(outline(shape), reference)
-        if worst <= allowed:
+        worst, mean = deviation(outline(shape), reference)
+        if worst <= allowed and (shape["kind"] != "ellipse" or mean <= ELLIPSE_MEAN):
             return shape
     return None
