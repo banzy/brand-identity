@@ -1,7 +1,7 @@
 # Which applications, and standard sizes
 
 Built-in values for `applications`: stationery, envelopes, documents, email, social, app, signage,
-vehicles, merch, packaging, sales.
+vehicles, merch, packaging, sales, ads.
 
 **Three tiers.** The skill reasons from what the business does; it does not run a lookup.
 
@@ -32,6 +32,12 @@ sign, eat from, drive, or see from the street.
 stitched, `print/brochure.pdf`) and `office/sales-deck.pptx` (10 slides of native, editable text and shapes, with a
 note on each). Three guide pages show them. The words come from `"sales"` in brand.json, else from the website,
 voice and strategy texts; see `config.md`. The layouts are in `scripts/sales.py`.
+
+**Digital ads** (`ads`, in every identity), in `templates/ads/`: banners 300×250, 336×280, 728×90, 970×250,
+160×600, 300×600, 320×50 and 320×100, each PNG kept under 150 KB, and social ads 1080×1080, 1080×1350, 1080×1920
+(words clear of the top 14% and bottom 35%, which the app covers) and 1200×628. Two guide pages show them. Ad
+networks change their sizes and limits: check the current ones before a campaign. The layouts are in
+`scripts/ads.py`.
 
 **Social post kit** (part of `social`): seven editable 4:5 posts (announcement, quote, event, photo, three carousel
 slides) and a guide page that shows them. Replace the placeholder words only with the client's real ones; never

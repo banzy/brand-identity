@@ -735,6 +735,25 @@ def a_sales():
     page('deck', body, bg=TINT)
 
 
+def a_ads():
+    """The ads build_templates.py made, at one scale per page so their sizes compare."""
+    folder = OUT / 'templates/ads'
+    if not (folder / 'ad-300x250.svg').exists():
+        print('WARNING: the ads have no guide pages: run build_templates.py first (it needs "templates" left on)')
+        return
+
+    def shown(w, h, x, y, k):
+        return drawing(folder / f'ad-{w}x{h}.svg', x, y, w * k, f'{w} × {h}')
+
+    k = .17
+    page('ads', shown(160, 600, 18, 46, k) + shown(970, 250, 51, 46, k) + shown(300, 600, 228, 46, k)
+         + shown(728, 90, 51, 96, k) + shown(300, 250, 51, 119, k) + shown(336, 280, 108, 119, k)
+         + shown(320, 100, 171, 119, k) + shown(320, 50, 171, 144, k), bg=TINT)
+    k = .055
+    page('adsocial', shown(1080, 1920, 18, 46, k) + shown(1080, 1350, 84, 46, k) + shown(1080, 1080, 150, 46, k)
+         + shown(1200, 628, 213, 46, k), bg=TINT)
+
+
 def a_social():
     post = styles.composition(cfg, 'social')
     if post:
@@ -1263,6 +1282,8 @@ templates/swatches/ .ase palette"""
             tree += "\ntemplates/graphic/ the graphic element on its own"
     if icons.settings(cfg):
         tree += "\ntemplates/icons/   interface icons (SVG)"
+    if (OUT / 'templates/ads').is_dir() and 'ads' in APPS:
+        tree += "\ntemplates/ads/     display and social ads"
     if motion.settings(cfg):
         tree += "\ntemplates/motion/  logo intro (MP4, GIF, SVG)"
     if illustration.settings(cfg):

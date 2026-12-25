@@ -27,6 +27,7 @@ if cfg.get('templates') is False:
 import icons
 import illustration
 import kits
+import ads
 import motion
 import sales
 import sectors
@@ -58,7 +59,7 @@ APPS = sectors.applications(cfg)
 LOGO_USE = cfg.get('logo_use', 'lockup')      # 'symbol': the symbol alone wherever the full logo is not required
 SYM = 'symbol' if 'symbol' in man['layouts'] else 'primary'
 DST = OUT / 'templates'
-FOLDERS = ('print', 'screen', 'office', 'swatches', 'fonts', 'icons', 'motion', 'illustrations', 'graphic')
+FOLDERS = ('print', 'screen', 'office', 'swatches', 'fonts', 'icons', 'motion', 'illustrations', 'graphic', 'ads')
 BACKUP, EDITED = back_up_edits(DST, FOLDERS, cfg['_dir'] / 'templates-backup')
 if BACKUP:
     print(f'NOTE: {len(EDITED)} file(s) in templates/ were changed or added since the last build. Copies are in {BACKUP}')
@@ -677,18 +678,20 @@ TOO_LONG = []                   # words that do not fit their box even at the sm
 DECK = []                       # the sales deck slides as pieces: previews for the guide, not files to hand over
 
 
-def fit_box(words, width, height, pt, role, leading, where):
-    """(lines, pt): the words wrapped to the box, the size brought down until they fit."""
+def fit_box(words, width, height, pt, role, leading, where, unit='mm'):
+    """(lines, size): the words wrapped to the box, the size brought down until they fit. On a px piece the
+    box and the size are in px, and nothing goes under 11 px."""
     f = font(role, 700 if role == 'heading' else 400)
-    floor, size = max(7, pt * .55), pt
+    floor, size = max(7 if unit == 'mm' else 11, pt * .55), pt
     while True:
-        mm = size / E.PT
-        parts = [wrap(part, width, role, size) or [''] for part in str(words).split('\n')]
+        mm = size / E.PT if unit == 'mm' else size          # the size in the piece's own unit
+        parts = [wrap(part, width, role, size, unit) or [''] for part in str(words).split('\n')]
         if not f:       # no font file to measure with: assume an average letter width
             parts = [textwrap.wrap(part, max(1, int(width / (mm * .55)))) or [''] for part in str(words).split('\n')]
         lines = [line for part in parts for line in part]
         wide = f and any(f.adv(line) * mm > width * 1.01 for line in lines)
-        if not wide and mm * (1 + leading * (len(lines) - 1)) <= height + .5:
+        stranded = role == 'heading' and len(lines) > 1 and len(lines[-1]) <= 3 and size > max(floor, pt * .75)
+        if not wide and not stranded and mm * (1 + leading * (len(lines) - 1)) <= height + .5:
             return lines, size
         if size <= floor:
             TOO_LONG.append(f'{where}: text too long for its box: "{lines[0]}…"')
@@ -706,8 +709,8 @@ def fit_size_of(*args):
 
 
 def draw(p, elements, where=None):
-    """Put a sales layout on a piece."""
-    for el in sales.level(elements, fit_size_of, where or p.name):
+    """Put a sales or ad layout on a piece."""
+    for el in sales.level(elements, lambda *a: fit_box(*a, unit=p.unit)[1], where or p.name):
         if el[0] == 'master':
             el = el[1]
         kind = el[0]
@@ -725,12 +728,21 @@ def draw(p, elements, where=None):
         elif kind == 'art':
             if GRAPHIC:
                 composed(p, el[1], el[2])
+        elif kind == 'button':
+            x, y, w, h, words, px, fill, ink = el[1:]
+            p.rect(x, y, w, h, PAINT[fill], r=round(h * .18))
+            f = font('heading', 700)
+            size = fit_size(words, w - px, 'heading', px, p.unit)
+            # centred on the height of the capitals
+            top = y + h / 2 - size * (f.asc - f.cap / 2 if f else .45)
+            text(p, x + w / 2, top, words, size, 'heading', PAINT[ink], 'center')
         else:
             x, y, w, h, words, pt, role, colour, align = el[1:]
-            lines, size = fit_box(words, w, h, pt, role, sales.LEADING[role], p.name)
-            if 'bottom' in align:
-                align = align.split()[0]
-                y += h - size / E.PT * (1 + sales.LEADING[role] * (len(lines) - 1))
+            lines, size = fit_box(words, w, h, pt, role, sales.LEADING[role], p.name, p.unit)
+            if ' ' in align:            # 'left bottom' or 'left middle'
+                align, foot = align.split()
+                spare = h - (size / E.PT if p.unit == 'mm' else size) * (1 + sales.LEADING[role] * (len(lines) - 1))
+                y += spare if foot == 'bottom' else spare / 2
             text(p, x if align == 'left' else x + w / 2 if align == 'center' else x + w, y, lines, size, role,
                  PAINT[colour], align, sales.LEADING[role])
 
@@ -780,8 +792,29 @@ def sales_kit():
         notes_later.append('sales kit: placeholders for ' + ', '.join(missing) + ' (add them under "sales" in brand.json)')
 
 
+def ad_set():
+    words = ads.content(cfg, T)
+    button = ('primary', 'on-primary') if contrast(PRIMARY, DARK) >= 3 else ('white', 'dark')   # it must show on the dark ground
+    f = font('heading', 700)
+
+    def measure(s, px):
+        return f.adv(s) * px if f else .58 * len(s) * px
+
+    least = 0 if SYM == 'symbol' else cfg.get('min_size', {}).get(best(4), {}).get('px', 0)
+    shape = 0
+    if GRAPHIC:
+        vb = art(GRAPHIC_DARK).vb
+        shape = vb[2] / vb[3]
+    if len(words['short']) > 40:
+        notes_later.append('ads: the headline is long for the small banners; give a shorter one as "short" under "ads"')
+    for w, h in ads.DISPLAY + ads.SOCIAL:
+        kind = 'Display ad' if (w, h) in ads.DISPLAY else 'Social ad'
+        p = piece('ads', f'ad-{w}x{h}', w, h, f'{kind} · {w} × {h} px', 'px')
+        draw(p, ads.layout(w, h, words, measure, button, SYM == 'symbol', shape, least))
+
+
 notes_later = []
-BUILDERS = {'sales': sales_kit, **{k: (lambda k=k: sector_kit(k)) for k in kits.KITS}, 'menu': menu, 'table': table, 'uniforms': uniforms, 'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
+BUILDERS = {'ads': ad_set, 'sales': sales_kit, **{k: (lambda k=k: sector_kit(k)) for k in kits.KITS}, 'menu': menu, 'table': table, 'uniforms': uniforms, 'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
             'signage': signage, 'vehicles': vehicles, 'merch': merch, 'packaging': packaging, 'email': email, 'app': app}
 for a in APPS:
     if a in BUILDERS:
@@ -1155,6 +1188,7 @@ lines = [f'{NAME} · editable templates', '=' * 40, '',
          '   print/*.pdf   SEND THESE TO THE PRINTER. Real size, bleed and crop marks, fonts embedded, text still live.',
          '                 After editing an SVG, export a new PDF (PDF/X-4, 3 mm bleed, crop marks) from your program.',
          '   screen/       social and web images: edit the .svg, upload the .png.',
+         '   ads/          banner and social ads: edit the .svg, upload the .png (banners stay under 150 KB).',
          '   office/       Word letterhead and invoice, PowerPoint decks: for everyday use by the team.\n'
          '                 Logos are vector in Microsoft 365 and Office 2019 or later (right-click > Convert to Shape to edit).'
          if office_made else '   office/       (not made: install python-docx and python-pptx and run build_templates.py again)',
@@ -1222,6 +1256,19 @@ for folder, p, use in PIECES:
             got = subprocess.run(['pdftotext', str(DST / folder / f'{p.name}.pdf'), '-'], capture_output=True, text=True).stdout
             if not got.strip():
                 problems.append(f'{p.name}.pdf: text not readable as text')
+for folder, p, use in PIECES:        # ad networks check the pixel size and the weight of every file
+    shot_file = DST / folder / f'{p.name}.png'
+    if folder != 'ads' or not shot_file.exists():
+        continue
+    from PIL import Image
+    with Image.open(shot_file) as im:
+        size, picture = im.size, im.convert('RGB')
+    if size != (p.w, p.h):
+        problems.append(f'{p.name}.png is {size[0]} x {size[1]} px, not {p.w} x {p.h}')
+    if (p.w, p.h) in ads.DISPLAY and shot_file.stat().st_size > ads.MOST_BYTES:
+        picture.quantize(256, dither=Image.Dither.NONE).save(shot_file, optimize=True)
+        if shot_file.stat().st_size > ads.MOST_BYTES:
+            problems.append(f'{p.name}.png is over {ads.MOST_BYTES // 1000} KB')
 # what a printer or an art director would send back: things on top of the logo, or in its clear space, or too small
 tight = []
 for folder, p, use in PIECES + [(None, p, None) for p in DECK]:
@@ -1236,6 +1283,9 @@ for folder, p, use in PIECES + [(None, p, None) for p in DECK]:
         least = cfg.get('min_size', {}).get(L, {}).get('mm')
         if least and folder and p.unit == 'mm' and box[2] < least - .05:   # a slide is a screen: no print minimum
             problems.append(f'{p.name}: {L} logo is {box[2]:.0f} mm wide, under its {least:g} mm minimum')
+        least = cfg.get('min_size', {}).get(L, {}).get('px')
+        if least and folder == 'ads' and box[2] < least - .5:
+            problems.append(f'{p.name}: {L} logo is {box[2]:.0f} px wide, under its {least:g} px minimum')
 CHECK = pathlib.Path(cfg['checks']) if cfg.get('checks') else cfg['_dir'] / 'checks'   # variations keep their own
 CHECK.mkdir(parents=True, exist_ok=True)
 if shutil.which('pdftoppm') and HAS_FONTS:
