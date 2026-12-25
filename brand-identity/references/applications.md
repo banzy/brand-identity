@@ -1,7 +1,7 @@
 # Which applications, and standard sizes
 
 Built-in values for `applications`: stationery, envelopes, documents, email, social, app, signage,
-vehicles, merch, packaging, sales, ads.
+vehicles, merch, packaging, sales, ads, architecture, events.
 
 **Three tiers.** The skill reasons from what the business does; it does not run a lookup.
 
@@ -32,6 +32,18 @@ sign, eat from, drive, or see from the street.
 stitched, `print/brochure.pdf`) and `office/sales-deck.pptx` (10 slides of native, editable text and shapes, with a
 note on each). Three guide pages show them. The words come from `"sales"` in brand.json, else from the website,
 voice and strategy texts; see `config.md`. The layouts are in `scripts/sales.py`.
+
+**Brand architecture** (`architecture`, in every identity). Sub-brand lockups (horizontal and stacked, or
+endorsed) in colour, reversed, black and white as finished files with outlined lettering in `logo/brands/` (SVG, PDF,
+PNG), editable versions with live text in `templates/brands/`, and partner lockups. The guide adds a map and the
+lockups when there are sub-brands, and always a partner page with its rules. A name beside the logo shares the line
+the logo's own lettering sits on. A partner's logo is never recoloured. Layouts are in `scripts/architecture.py`.
+
+**Event kit** (`events`, in every identity), in `templates/print/`: roll-up banner 850 × 2000 mm (plus 250 mm that
+goes into the base), backdrop 2250 × 2250 mm, table cover front 1800 × 750 mm, lanyard 900 × 20 mm, A6 event badge and
+A4 certificate. One guide page shows them. The roll-up lists up to three offers only when the brand has given them;
+names, dates and reasons stay placeholders. Suppliers differ: take their template's size and hidden zone before
+printing. Layouts are in `scripts/events.py`.
 
 **Digital ads** (`ads`, in every identity), in `templates/ads/`: banners 300×250, 336×280, 728×90, 970×90, 970×250,
 160×600, 300×600, 320×50 and 320×100, each PNG kept under 150 KB, and social ads 1080×1080, 1080×1350, 1080×1920

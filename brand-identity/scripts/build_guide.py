@@ -735,6 +735,86 @@ def a_sales():
     page('deck', body, bg=TINT)
 
 
+def lockup_fit(name, x, y, w, h, caption=''):
+    """One lockup from templates/brands/, as large as the box holds, centred in it."""
+    path = OUT / 'templates/brands' / f'{name}.svg'
+    vw, vh = map(float, re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', path.read_text()).groups())
+    width = min(w, h * vw / vh)
+    return drawing(path, x + (w - width) / 2, y + (h - width * vh / vw) / 2, width, caption)
+
+
+def a_architecture():
+    """Sub-brand and partner lockups, drawn by build_templates.py."""
+    listing = OUT / 'logo/brands/manifest.json'
+    if not listing.exists():
+        print('WARNING: brand architecture has no guide pages: run build_templates.py first (it needs "templates" left on and the fonts)')
+        return
+    made = json.loads(listing.read_text())
+    rules = lambda key, x, y, w: box(x, y, w, 190 - y, '<ul style="margin:0;padding-left:4mm;font:9pt/1.6 ' + BF + '">'
+                                     + ''.join(f'<li style="margin-bottom:2mm">{r}</li>' for r in T[key]) + '</ul>')
+    brands = made['brands']
+    if brands:
+        shown = brands[:8]                                    # the map: the master above, its parts under it
+        cols = min(4, len(shown))
+        rows = -(-len(shown) // cols)
+        w, gap = min(61.5, (189 - 6 * (cols - 1)) / cols), 6
+        left = 18 + (189 - cols * w - gap * (cols - 1)) / 2
+        high, down = (50, 16) if rows == 1 else (38, 0)
+        body = place(82.5, 46 + down, 60, 22, LOCKUP, 'colour') + box(112.4, 72 + down, .3, 8, '', f'background:{LINE}')
+        for row in range(rows):
+            here = shown[row * cols:(row + 1) * cols]
+            y = 86 + down + row * (high + 16)
+            if row == 0 and len(here) > 1:
+                first, last = left + w / 2, left + (len(here) - 1) * (w + gap) + w / 2
+                body += box(first, 80 + down, last - first + .3, .3, '', f'background:{LINE}')
+            for i, b in enumerate(here):
+                x = left + i * (w + gap)
+                if row == 0:
+                    body += box(x + w / 2, 80 + down, .3, 6, '', f'background:{LINE}')
+                kind = 'endorsed' if 'endorsed' in b['kinds'] else 'stacked'        # the squarer one reads larger here
+                body += box(x, y, w, high, '', f'border:.25mm solid {LINE};border-radius:2mm')
+                body += lockup_fit(f"{b['slug']}-{kind}", x + 3, y + 3, w - 6, high - 6) + cap(x, y + high + 2, b['name'], w)
+        body += rules('arch_rules', 216, 46, 63)
+        if len(brands) > 8:
+            print(f'WARNING: the architecture page shows 8 of {len(brands)} sub-brands; every one has its files')
+        page('architecture', body, lead=T[f"arch_model_{made['model']}"])
+        for start in range(0, len(brands), 3):                # every lockup, on light and on dark
+            body = ''
+            for row, b in enumerate(brands[start:start + 3]):
+                y = 44 + row * 50
+                kinds = list(b['kinds'])
+                cells = [(f"{b['slug']}-{kinds[0]}", kinds[0]), (f"{b['slug']}-{kinds[0]}-reversed", kinds[0])]
+                if len(kinds) > 1:
+                    cells.append((f"{b['slug']}-{kinds[1]}", kinds[1]))
+                for i, (name, kind) in enumerate(cells):
+                    least = b['kinds'][kind]
+                    note = b['name'] if i == 0 else ''
+                    if i != 1 and least.get('mm'):
+                        note = (note + ' · ' if note else '') + T['cap_min'].format(**least)
+                    body += lockup_fit(name, 18 + i * 88.5, y, 84, 39)
+                    body += cap(18 + i * 88.5, y + 41, note, 84) if note else ''
+            page('lockups', body, listed=start == 0)
+
+    body = ''
+    names = [(f"partner-{p['slug']}", p['name']) for p in made['partners'][:3]] or [('partner-lockup', T['cap_partner_blank'])]
+    for row, (name, label) in enumerate(names):
+        y = 46 + row * 48
+        body += lockup_fit(name, 18, y, 180, 38) + cap(18, y + 40, label, 180)
+    page('cobrand', body + rules('cobrand_rules', 210, 46, 69))
+
+
+def a_events():
+    """The event kit, drawn by build_templates.py."""
+    prints = OUT / 'templates/print'
+    if not (prints / 'certificate.svg').exists():
+        print('WARNING: the event kit has no guide pages: run build_templates.py first (it needs "templates" left on)')
+        return
+    shown = lambda name, x, y, w, key: drawing(prints / f'{name}.svg', x, y, w, T['cap_' + key])
+    page('events', shown('rollup-850x2000', 18, 46, 50, 'rollup') + shown('backdrop', 76, 46, 90, 'backdrop')
+         + shown('table-cover', 174, 46, 105, 'table') + shown('certificate', 174, 100, 66, 'certificate')
+         + shown('event-badge', 248, 100, 31, 'badge') + shown('lanyard', 76, 164, 203, 'lanyard'), bg=TINT)
+
+
 def a_ads():
     """The ads build_templates.py made, at one scale per page so their sizes compare."""
     folder = OUT / 'templates/ads'
@@ -1284,6 +1364,8 @@ templates/swatches/ .ase palette"""
         tree += "\ntemplates/icons/   interface icons (SVG)"
     if (OUT / 'templates/ads').is_dir() and 'ads' in APPS:
         tree += "\ntemplates/ads/     display and social ads"
+    if (OUT / 'logo/brands/manifest.json').exists() and 'architecture' in APPS:
+        tree += "\nlogo/brands/ sub-brand and partner lockups"
     if motion.settings(cfg):
         tree += "\ntemplates/motion/  logo intro (MP4, GIF, SVG)"
     if illustration.settings(cfg):
@@ -1338,9 +1420,10 @@ p_handover()
 
 # contents page goes second, so every later folio shifts by one
 # long guides need tighter rows to stay on one page
-pad = max(.8, min(3, (142 / -(-len(toc) // 2) - 5.8) / 2))
+columns = 2 if len(toc) <= 38 else 3            # past that, two columns run off the page
+pad = max(.8, min(3, (142 / -(-len(toc) // columns) - 5.8) / 2))
 rows = ''.join(f'<div class="toc" style="padding:{pad:.2f}mm 0"><span>{t}</span><span>{n + 1:02d}</span></div>' for t, n in toc)
-body = txt(18, 17, 100, T['contents'], 25, weight=700, font=HF) + box(18, 45, 261, 145, rows, 'columns:2;column-gap:20mm')
+body = txt(18, 17, 100, T['contents'], 25, weight=700, font=HF) + box(18, 45, 261, 145, rows, f'columns:{columns};column-gap:{20 if columns == 2 else 12}mm')
 pages.insert(1, f'<section class="page" data-key="contents">{body}</section>')
 for i, p in enumerate(pages):
     head, sep, tail = p.rpartition('<div class="abs folio">')

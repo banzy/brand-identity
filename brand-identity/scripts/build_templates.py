@@ -14,7 +14,7 @@ Writes, for each application in brand.json:
 Then checks every file (text is live, no bitmaps, renders) and writes checks/templates-*.png contact sheets."""
 import html, json, math, pathlib, re, shutil, struct, subprocess, sys, tempfile, textwrap, os
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from common import load_config, rel, norm, cmyk, contrast, text_on, brand_text_on, card_logo_width, die, back_up_edits, record_generated, fitted, keep_clear, overlap, clear_ratio
+from common import Logo, ink_box, raster, load_config, rel, norm, cmyk, contrast, text_on, brand_text_on, card_logo_width, die, back_up_edits, record_generated, fitted, keep_clear, overlap, clear_ratio
 try:
     import editable as E
 except ImportError as e:   # fontTools missing
@@ -28,6 +28,8 @@ import icons
 import illustration
 import kits
 import ads
+import architecture
+import events
 import motion
 import sales
 import sectors
@@ -59,7 +61,7 @@ APPS = sectors.applications(cfg)
 LOGO_USE = cfg.get('logo_use', 'lockup')      # 'symbol': the symbol alone wherever the full logo is not required
 SYM = 'symbol' if 'symbol' in man['layouts'] else 'primary'
 DST = OUT / 'templates'
-FOLDERS = ('print', 'screen', 'office', 'swatches', 'fonts', 'icons', 'motion', 'illustrations', 'graphic', 'ads')
+FOLDERS = ('print', 'screen', 'office', 'swatches', 'fonts', 'icons', 'motion', 'illustrations', 'graphic', 'ads', 'brands')
 BACKUP, EDITED = back_up_edits(DST, FOLDERS, cfg['_dir'] / 'templates-backup')
 if BACKUP:
     print(f'NOTE: {len(EDITED)} file(s) in templates/ were changed or added since the last build. Copies are in {BACKUP}')
@@ -813,8 +815,165 @@ def ad_set():
         draw(p, ads.layout(w, h, words, measure, button, SYM == 'symbol', shape, least))
 
 
+def event_kit():
+    words, missing = sales_words()
+    own = cfg.get('events') or {}
+    offers = [] if T['sales_f_offer'] in missing else words['offer']          # no placeholder offers on a banner
+    base = own.get('rollup_base', events.ROLLUP_BASE)
+    L = best(4)
+    aspect, least = man['layouts'][L]['aspect'], cfg.get('min_size', {}).get(L, {}).get('mm', 0)
+    if LOGO_USE == 'symbol':
+        aspect, least = man['layouts'][SYM]['aspect'], 0
+    strap, mode = events.LANYARD[1] - 8, 'brand'
+    if strap * aspect < least and SYM == 'symbol':                            # too small to read on a strap
+        aspect, mode = man['layouts'][SYM]['aspect'], 'symbol'
+    wall = min(440, 150 * aspect, max(360, 45 * aspect))     # a long name needs more width to be read
+    shape = art(GRAPHIC).vb[2] / art(GRAPHIC).vb[3] if GRAPHIC else 0
+    for name, size, use, parts, bleed in (
+            ('rollup-850x2000', (events.ROLLUP[0], events.ROLLUP[1] + base),
+             f'Roll-up banner · 850 × 2000 mm, plus {base:g} mm that goes into the base',
+             events.rollup(own.get('headline') or words['headline'], offers, WEB, base), 3),
+            ('backdrop', events.BACKDROP, 'Backdrop for photographs · 2250 × 2250 mm', events.backdrop(wall, wall / aspect), 3),
+            ('table-cover', events.TABLE, 'Table cover, front · 1800 × 750 mm', events.table_cover(WEB), 3),
+            ('lanyard', events.LANYARD, 'Lanyard · 900 × 20 mm print strip', events.lanyard(strap * aspect, mode), 2),
+            ('event-badge', events.BADGE, 'Event badge · A6', events.badge(T['person'], T['role'], shape), 3),
+            ('certificate', events.CERTIFICATE, 'Certificate · A4, fill in the Text layer', events.certificate(T, T['person'], shape), 3)):
+        draw(piece('print', name, *size, use, bleed=bleed), parts)
+
+
+def brand_architecture():
+    """Lockups for the sub-brands and partners in "architecture": editable ones in templates/brands/, finished logo
+    files with outlined lettering in logo/brands/."""
+    plan = architecture.settings(cfg)
+    folder = OUT / 'logo/brands'
+    shutil.rmtree(folder, ignore_errors=True)
+    f, small = HEAD(), font('body', 400)
+    if not f:
+        notes_later.append('brand architecture: not made, it needs the font files (fonts.<role>.files)')
+        return
+    folder.mkdir(parents=True)
+    L = best(4)
+    aspect, symbol = man['layouts'][L]['aspect'], 'symbol' in man['layouts']
+    gap = clear_ratio(cfg, man, L) * architecture.H
+    least = cfg.get('min_size', {}).get(L, {})
+    inks = {'colour': DARK, 'reversed': WHITE, 'black': '#000000', 'white': WHITE}
+    k = 120 / architecture.H                      # px of a template for each unit of a lockup
+    by = T['arch_by']
+
+    def master(variant):
+        return OUT / 'logo/svg' / f"{cfg['slug']}-{L}-{variant}.svg"
+
+    def lettering_line():
+        """Where the logo's lettering sits, as a share of its height: the lowest ink that most columns agree on.
+        None for a logo too compact to have one line beside it."""
+        if symbol and aspect < 2.2:
+            return None
+        ink = raster(master('colour').read_text(), width=1200).getchannel('A').point(lambda a: 255 if a > 128 else 0)
+        bottoms = {}
+        for x in range(int(ink.width * (.4 if symbol else 0)), ink.width):      # the symbol sits left of the name
+            column = ink.crop((x, 0, x + 1, ink.height)).getbbox()
+            if column:
+                share = round(column[3] / ink.height * 50) / 50
+                bottoms[share] = bottoms.get(share, 0) + 1
+        return max(bottoms, key=bottoms.get) if bottoms else None
+
+    line = lettering_line()
+
+    def supplied(entry, key='logo'):
+        """(path, ink box) of a logo the client supplied, or None."""
+        if not entry.get(key):
+            return None
+        path = rel(cfg, entry[key])
+        if path.suffix.lower() != '.svg' or not path.exists():
+            die(f'architecture: {entry["name"]}: "{key}" must be an SVG file that exists ({path}): ask for the vector logo')
+        return path, ink_box(Logo(path))
+
+    def editable_file(name, lock, variant, logo_of_theirs, use):
+        w, h, parts = lock
+        p = piece('brands', name, round((w + 2 * gap) * k), round((h + 2 * gap) * k), use, 'px')     # with its clear space
+        if variant == 'reversed':
+            p.rect(0, 0, p.w, p.h, DARK)
+        at = lambda v: (v + gap) * k
+        for kind, x, *rest in parts:
+            if kind in ('words', 'by'):
+                base, words, size = rest
+                p.text(at(x), at(base), words, size * k, f if kind == 'words' else small, inks[variant])
+                continue
+            y, bw, bh = rest
+            box = (at(x), at(y), bw * k, bh * k)
+            if kind == 'rule':
+                p.rect(*box, inks[variant], layer='Logo')
+            elif kind == 'logo':
+                p.art(art(master(variant)), *box, 'Logo', label='Logo')
+            elif logo_of_theirs:
+                theirs = E.Art(str(logo_of_theirs[0]))
+                theirs.vb = logo_of_theirs[1]
+                p.art(theirs, *box, 'Logo', 'left', label='Partner' if kind == 'partner' else 'Brand')
+                p.notes += [n for n in [f'{name}: {", ".join(sorted(theirs.unsupported))} in the supplied logo is not carried into '
+                                        'the editable file; the files in logo/brands/ keep it'] if theirs.unsupported]
+            else:
+                p.rect(*box, None, layer='Logo', stroke=GREY, sw=1.5)
+                p.text(box[0] + box[2] / 2, box[1] + box[3] / 2 + 8, T['arch_partner'], 22, small, GREY, align='center')
+
+    def finished_file(stem, lock, variant, logo_of_theirs):
+        w, h, parts = lock
+        out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:.2f} {h:.2f}" width="{w * 4:.0f}" height="{h * 4:.0f}">']
+        for kind, x, *rest in parts:
+            if kind in ('words', 'by'):
+                base, words, size = rest
+                out.append(f'<path d="{(f if kind == "words" else small).outline(words, size, x, base)}" fill="{inks[variant]}"/>')
+                continue
+            y, bw, bh = rest
+            if kind == 'rule':
+                out.append(f'<rect x="{x:.2f}" y="{y:.2f}" width="{bw:.2f}" height="{bh:.2f}" fill="{inks[variant]}"/>')
+            elif kind == 'logo':
+                out.append(architecture.nest(master(variant).read_text(), None, x, y, bw, bh))
+            else:
+                out.append(architecture.nest(logo_of_theirs[0].read_text(), logo_of_theirs[1], x, y, bw, bh, 'theirs-'))
+        svg = ''.join(out) + '</svg>\n'
+        path = folder / f'{stem}.svg'
+        path.write_text(svg)
+        sharp = ['-w', '4000', '-a'] if '<mask' in svg or ':mask' in svg else []       # as in logo_package.py
+        subprocess.run(['rsvg-convert', '-f', 'pdf', *sharp, path, '-o', folder / f'{stem}.pdf'], check=True)
+        raster(svg, width=2048).save(folder / f'{stem}-2048w.png')
+
+    made = {'model': plan['model'], 'brands': [], 'partners': []}
+    for brand in plan['brands']:
+        own = supplied(brand)
+        stem = brand['slug'] if brand['slug'].startswith(cfg['slug'] + '-') else f"{cfg['slug']}-{brand['slug']}"
+        set_ = architecture.lockups(brand, plan['model'], aspect, symbol, gap, f.set_width, f.cap, by,
+                                    own and own[1][2] / own[1][3], small.set_width, line)
+        kinds = {}
+        for kind, lock in set_.items():
+            for variant in ('colour', 'reversed'):
+                editable_file(f"{brand['slug']}-{kind}" + ('' if variant == 'colour' else '-reversed'), lock, variant, own,
+                              f"{brand['name']}, {kind} lockup, {variant}")
+            for variant in inks:
+                if own and variant != 'colour':          # their own logo is never recoloured
+                    continue
+                finished_file(f"{stem}-{kind}-{variant}", lock, variant, own)
+            kinds[kind] = {u: math.ceil(architecture.min_width(lock, least.get(u, 0))) for u in ('mm', 'px')}
+        made['brands'].append({'name': brand['name'], 'slug': brand['slug'], 'kinds': kinds})
+
+    editable_file('partner-lockup', architecture.partner(aspect, gap, symbol=symbol), 'colour', None, 'Partner lockup, to fill in')
+    for other in plan['partners']:
+        theirs = supplied(other)
+        lock = architecture.partner(aspect, gap, theirs and theirs[1][2] / theirs[1][3], symbol)
+        editable_file(f"partner-{other['slug']}", lock, 'colour', theirs, f"With {other['name']}")
+        made['partners'].append({'name': other['name'], 'slug': other['slug']})
+        if not theirs:
+            notes_later.append(f"brand architecture: {other['name']} has no logo file; its lockup holds an empty box")
+            continue
+        finished_file(f"{cfg['slug']}-with-{other['slug']}-colour", lock, 'colour', theirs)
+        reversed_ = supplied(other, 'logo_reversed')
+        if reversed_:
+            dark_lock = architecture.partner(aspect, gap, reversed_[1][2] / reversed_[1][3], symbol)
+            finished_file(f"{cfg['slug']}-with-{other['slug']}-reversed", dark_lock, 'reversed', reversed_)
+    (folder / 'manifest.json').write_text(json.dumps(made, indent=1))
+
+
 notes_later = []
-BUILDERS = {'ads': ad_set, 'sales': sales_kit, **{k: (lambda k=k: sector_kit(k)) for k in kits.KITS}, 'menu': menu, 'table': table, 'uniforms': uniforms, 'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
+BUILDERS = {'events': event_kit, 'architecture': brand_architecture, 'ads': ad_set, 'sales': sales_kit, **{k: (lambda k=k: sector_kit(k)) for k in kits.KITS}, 'menu': menu, 'table': table, 'uniforms': uniforms, 'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
             'signage': signage, 'vehicles': vehicles, 'merch': merch, 'packaging': packaging, 'email': email, 'app': app}
 for a in APPS:
     if a in BUILDERS:
@@ -1188,6 +1347,7 @@ lines = [f'{NAME} · editable templates', '=' * 40, '',
          '   print/*.pdf   SEND THESE TO THE PRINTER. Real size, bleed and crop marks, fonts embedded, text still live.',
          '                 After editing an SVG, export a new PDF (PDF/X-4, 3 mm bleed, crop marks) from your program.',
          '   screen/       social and web images: edit the .svg, upload the .png.',
+         '   brands/       sub-brand and partner lockups to edit; the finished logo files (outlined) are in logo/brands/.',
          '   ads/          banner and social ads: edit the .svg, upload the .png (banners stay under 150 KB).',
          '   office/       Word letterhead and invoice, PowerPoint decks: for everyday use by the team.\n'
          '                 Logos are vector in Microsoft 365 and Office 2019 or later (right-click > Convert to Shape to edit).'
