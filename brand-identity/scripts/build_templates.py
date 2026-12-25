@@ -12,7 +12,7 @@ Writes, for each application in brand.json:
   swatches/<slug>.ase   the palette for Adobe apps and Affinity; fonts/  the brand fonts when their licence allows it
   README.txt            which file to use for what, and how to edit it
 Then checks every file (text is live, no bitmaps, renders) and writes checks/templates-*.png contact sheets."""
-import html, json, math, pathlib, re, shutil, struct, subprocess, sys, tempfile, os
+import html, json, math, pathlib, re, shutil, struct, subprocess, sys, tempfile, textwrap, os
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from common import load_config, rel, norm, cmyk, contrast, text_on, brand_text_on, card_logo_width, die, back_up_edits, record_generated, fitted, keep_clear, overlap, clear_ratio
 try:
@@ -28,6 +28,7 @@ import icons
 import illustration
 import kits
 import motion
+import sales
 import sectors
 import social as SOC
 import styles
@@ -672,7 +673,115 @@ def sector_kit(name):
                 composed(p, {'graphic': el[1:]}, ground == 'dark')
 
 
-BUILDERS = {**{k: (lambda k=k: sector_kit(k)) for k in kits.KITS}, 'menu': menu, 'table': table, 'uniforms': uniforms, 'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
+TOO_LONG = []                   # words that do not fit their box even at the smallest size
+DECK = []                       # the sales deck slides as pieces: previews for the guide, not files to hand over
+
+
+def fit_box(words, width, height, pt, role, leading, where):
+    """(lines, pt): the words wrapped to the box, the size brought down until they fit."""
+    f = font(role, 700 if role == 'heading' else 400)
+    floor, size = max(7, pt * .55), pt
+    while True:
+        mm = size / E.PT
+        parts = [wrap(part, width, role, size) or [''] for part in str(words).split('\n')]
+        if not f:       # no font file to measure with: assume an average letter width
+            parts = [textwrap.wrap(part, max(1, int(width / (mm * .55)))) or [''] for part in str(words).split('\n')]
+        lines = [line for part in parts for line in part]
+        wide = f and any(f.adv(line) * mm > width * 1.01 for line in lines)
+        if not wide and mm * (1 + leading * (len(lines) - 1)) <= height + .5:
+            return lines, size
+        if size <= floor:
+            TOO_LONG.append(f'{where}: text too long for its box: "{lines[0]}…"')
+            return lines, size
+        size = max(floor, size * .95)
+
+
+INK_ON_WHITE = PRIMARY if contrast(WHITE, PRIMARY) >= 3 else DARK
+PAINT = {'dark': DARK, 'white': WHITE, 'primary': PRIMARY, 'accent': ACCENT, 'tint': TINT if TINT != DARK else WHITE,
+         'grey': GREY, 'line': LINE, 'on-dark': text_on(DARK), 'on-primary': brand_text_on(PRIMARY, DARK), 'ink': INK_ON_WHITE}
+
+
+def fit_size_of(*args):
+    return fit_box(*args)[1]
+
+
+def draw(p, elements, where=None):
+    """Put a sales layout on a piece."""
+    for el in sales.level(elements, fit_size_of, where or p.name):
+        if el[0] == 'master':
+            el = el[1]
+        kind = el[0]
+        if kind == 'rect':
+            x, y, w, h, colour, radius = el[1:]
+            p.rect(x, y, w, h, PAINT[colour], r=radius, bleed=bool(p.bleed) and not radius)
+        elif kind == 'circle':
+            p.circle(el[1], el[2], el[3], PAINT[el[4]])
+        elif kind == 'logo':
+            x, y, w, h, variant, mode, align = el[1:]
+            logo(p, x, y, w, h, variant, mode, align)
+        elif kind == 'zone':
+            x, y, w, h, dark, align = el[1:]
+            graphic(p, x, y, w, h, dark, align)
+        elif kind == 'art':
+            if GRAPHIC:
+                composed(p, el[1], el[2])
+        else:
+            x, y, w, h, words, pt, role, colour, align = el[1:]
+            lines, size = fit_box(words, w, h, pt, role, sales.LEADING[role], p.name)
+            if 'bottom' in align:
+                align = align.split()[0]
+                y += h - size / E.PT * (1 + sales.LEADING[role] * (len(lines) - 1))
+            text(p, x if align == 'left' else x + w / 2 if align == 'center' else x + w, y, lines, size, role,
+                 PAINT[colour], align, sales.LEADING[role])
+
+
+def sales_words():
+    return sales.content(cfg, T)
+
+
+def sales_info():
+    return {'web': WEB, 'phone': PHONE, 'email': EMAIL, 'address': T['address'], 'legal': T['legal']}
+
+
+def corner_width():                  # the small logo in the corner of a slide: a name needs more width than a symbol
+    return 16 if SYM == 'symbol' else 38
+
+
+def sales_kit():
+    words, missing = sales_words()
+    info = sales_info()
+    on_primary = ('white' if contrast(WHITE, PRIMARY) >= 3 else 'colour') if SYM == 'symbol' else None
+    comp = styles.campaign(cfg, 'poster')
+    for name, w, h, use, parts in (
+            ('one-pager', 210, 297, 'Sales one-pager · A4', sales.one_pager(words, info, T, on_primary)),
+            ('flyer-front', 148, 210, 'Flyer, front · A5', sales.flyer_front(words, info, T, comp)),
+            ('flyer-back', 148, 210, 'Flyer, back · A5', sales.flyer_back(words, info, T))):
+        draw(piece('print', name, w, h, use), parts)
+    book = []
+    for n, parts in enumerate(sales.brochure(words, info, T, comp), 1):
+        p = piece('print', f'brochure-{n}', 210, 297, f'Sales brochure, page {n} of {sales.PAGES} · A4'
+                  + ('; print brochure.pdf, which holds all pages' if n == 1 else ''))
+        draw(p, parts)
+        book.append(p)
+    if HAS_FONTS:
+        (DST / 'print' / 'brochure.pdf').write_bytes(E.book(book, f'{NAME} · Sales brochure'))
+    previews = OUT / 'assets' / 'deck'
+    shutil.rmtree(previews, ignore_errors=True)
+    previews.mkdir(parents=True)
+    for n, data in enumerate(sales.deck(words, info, T, corner_width()), 1):
+        p = E.Piece(f'sales-deck-{n}', sales.SLIDE_W, sales.SLIDE_H, 'mm', 0, f'{NAME} · Sales deck, slide {n}')
+        draw(p, [('text',) + el[1:] if el[0] in ('title', 'subtitle') else el for el in data['elements']], f'sales-deck slide {n}')
+        (previews / f'{p.name}.svg').write_text(p.svg())
+        DECK.append(p)
+    if words['left_out']:
+        notes_later.append('sales kit: not shown, because the layouts hold at most '
+                           + ', '.join(f'{sales.MOST[k]} {k} ({n} more given)' for k, n in words['left_out'].items()))
+    if missing:
+        notes_later.append('sales kit: placeholders for ' + ', '.join(missing) + ' (add them under "sales" in brand.json)')
+
+
+notes_later = []
+BUILDERS = {'sales': sales_kit, **{k: (lambda k=k: sector_kit(k)) for k in kits.KITS}, 'menu': menu, 'table': table, 'uniforms': uniforms, 'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
             'signage': signage, 'vehicles': vehicles, 'merch': merch, 'packaging': packaging, 'email': email, 'app': app}
 for a in APPS:
     if a in BUILDERS:
@@ -681,7 +790,7 @@ for a in APPS:
 poster()
 billboard()
 
-notes = []
+notes = notes_later
 for folder, p, use in PIECES:
     (DST / folder / f'{p.name}.svg').write_text(p.svg())
     if HAS_FONTS:
@@ -892,25 +1001,6 @@ def office():
     except ImportError:
         notes.append('office/presentation.pptx not made: python-pptx is not installed (python3 -m pip install python-pptx)')
         return made
-    prs = Presentation()
-    prs.slide_width, prs.slide_height = PMm(338.67), PMm(190.5)       # 16:9
-    W, H = prs.slide_width, prs.slide_height
-    master = prs.slide_master
-    # theme: brand colours and fonts, so new slides, charts and tables follow the brand
-    theme_part = master.part.part_related_by(RT.THEME)
-    xml = theme_part.blob.decode('utf-8')
-    pal_hex = [norm(s['hex'])[1:].upper() for s in pal] + [ACCENT[1:].upper()] * 6
-    slots = {'dk1': DARK[1:].upper(), 'lt1': 'FFFFFF', 'dk2': PRIMARY[1:].upper(), 'lt2': TINT[1:].upper(),
-             'accent1': PRIMARY[1:].upper(), 'accent2': ACCENT[1:].upper()}
-    others = [h for h in pal_hex if h not in slots.values()]
-    for i, k in enumerate(('accent3', 'accent4', 'accent5', 'accent6')):
-        slots[k] = (others + [GREY[1:].upper()] * 4)[i]
-    for k, v in slots.items():
-        xml = re.sub(rf'(<a:{k}>)(.*?)(</a:{k}>)', rf'\1<a:srgbClr val="{v}"/>\3', xml, flags=re.S)
-    xml = re.sub(r'(<a:majorFont>\s*<a:latin typeface=")[^"]*', rf'\g<1>{hf}', xml)
-    xml = re.sub(r'(<a:minorFont>\s*<a:latin typeface=")[^"]*', rf'\g<1>{bf}', xml)
-    theme_part._blob = xml.encode('utf-8')
-
     def add_pic(part_owner, img, x, y, w):
         from PIL import Image
         iw, ih = Image.open(img).size
@@ -943,38 +1033,66 @@ def office():
         etree.SubElement(fill, pqn('a:srgbClr')).set('val', norm(colour)[1:].upper())
         etree.SubElement(d, pqn('a:latin')).set('typeface', family)
 
-    # the default layouts are drawn for 4:3: stretch every position and width to 16:9
-    fx = W / 9144000
-    for part_owner in [master] + list(prs.slide_layouts):
-        for xf in part_owner._element.iter(pqn('a:xfrm')):
-            off, ext = xf.find(pqn('a:off')), xf.find(pqn('a:ext'))
-            if off is not None:
-                off.set('x', str(int(int(off.get('x')) * fx)))
-            if ext is not None:
-                ext.set('cx', str(int(int(ext.get('cx')) * fx)))
+    def new_deck():
+        """An empty presentation with the brand's theme, master and layouts."""
+        prs = Presentation()
+        prs.slide_width, prs.slide_height = PMm(338.67), PMm(190.5)       # 16:9
+        W, H = prs.slide_width, prs.slide_height
+        master = prs.slide_master
+        # theme: brand colours and fonts, so new slides, charts and tables follow the brand
+        theme_part = master.part.part_related_by(RT.THEME)
+        xml = theme_part.blob.decode('utf-8')
+        pal_hex = [norm(s['hex'])[1:].upper() for s in pal] + [ACCENT[1:].upper()] * 6
+        slots = {'dk1': DARK[1:].upper(), 'lt1': 'FFFFFF', 'dk2': PRIMARY[1:].upper(), 'lt2': TINT[1:].upper(),
+                 'accent1': PRIMARY[1:].upper(), 'accent2': ACCENT[1:].upper()}
+        others = [h for h in pal_hex if h not in slots.values()]
+        for i, k in enumerate(('accent3', 'accent4', 'accent5', 'accent6')):
+            slots[k] = (others + [GREY[1:].upper()] * 4)[i]
+        for k, v in slots.items():
+            xml = re.sub(rf'(<a:{k}>)(.*?)(</a:{k}>)', rf'\1<a:srgbClr val="{v}"/>\3', xml, flags=re.S)
+        xml = re.sub(r'(<a:majorFont>\s*<a:latin typeface=")[^"]*', rf'\g<1>{hf}', xml)
+        xml = re.sub(r'(<a:minorFont>\s*<a:latin typeface=")[^"]*', rf'\g<1>{bf}', xml)
+        theme_part._blob = xml.encode('utf-8')
 
-    # master: the symbol small, bottom right, on every light slide
-    add_pic(master, png(SYM, 'colour'), W - PMm(30), H - PMm(20), PMm(16))
+        # the default layouts are drawn for 4:3: stretch every position and width to 16:9
+        fx = W / 9144000
+        for part_owner in [master] + list(prs.slide_layouts):
+            for xf in part_owner._element.iter(pqn('a:xfrm')):
+                off, ext = xf.find(pqn('a:off')), xf.find(pqn('a:ext'))
+                if off is not None:
+                    off.set('x', str(int(int(off.get('x')) * fx)))
+                if ext is not None:
+                    ext.set('cx', str(int(int(ext.get('cx')) * fx)))
+
+        # master: the symbol small, bottom right, on every light slide
+        add_pic(master, png(SYM, 'colour'), W - PMm(14 + corner_width()), H - PMm(20), PMm(corner_width()))
+        layouts = prs.slide_layouts
+        for idx in (0, 2):     # title and section layouts: dark, no master logo, reversed logo of their own
+            lay = layouts[idx]
+            lay._element.set('showMasterSp', '0')
+            lay.background.fill.solid()
+            lay.background.fill.fore_color.rgb = PRGB.from_string(DARK[1:].upper())
+            for ph in lay.placeholders:
+                colour_text(ph, text_on(DARK), hf if ph.placeholder_format.idx == 0 else bf)
+                if ph.placeholder_format.idx in (0, 1):   # title and subtitle at the left, clear of the graphic
+                    ph.left, ph.width = PMm(20), PMm(180)
+                    if idx == 0:
+                        ph.top, ph.height = (PMm(72), PMm(36)) if ph.placeholder_format.idx == 0 else (PMm(110), PMm(20))
+            L = best(2.5) if idx == 0 and LOGO_USE != 'symbol' else SYM
+            add_pic(lay, png(L, 'reversed'), PMm(20), PMm(16), PMm(min(70, 40 * man['layouts'][L]['aspect']) if L != 'symbol' else 24))
+            if GRAPHIC and idx == 0:
+                from PIL import Image
+                gw, gh = Image.open(graphic_png(True)).size      # inside 110 x 100 mm, standing 12 mm above the foot
+                wide = min(110, 100 * gw / gh)
+                add_pic(lay, graphic_png(True), W - PMm(20 + wide), H - PMm(12 + wide * gh / gw), PMm(wide))
+        for lay in list(layouts)[1:2] + list(layouts)[3:]:
+            for ph in lay.placeholders:
+                if ph.placeholder_format.idx == 0:
+                    colour_text(ph, DARK, hf)
+        return prs
+
+    prs = new_deck()
     layouts = prs.slide_layouts
-    for idx in (0, 2):     # title and section layouts: dark, no master logo, reversed logo of their own
-        lay = layouts[idx]
-        lay._element.set('showMasterSp', '0')
-        lay.background.fill.solid()
-        lay.background.fill.fore_color.rgb = PRGB.from_string(DARK[1:].upper())
-        for ph in lay.placeholders:
-            colour_text(ph, text_on(DARK), hf if ph.placeholder_format.idx == 0 else bf)
-            if ph.placeholder_format.idx in (0, 1):   # title and subtitle at the left, clear of the graphic
-                ph.left, ph.width = PMm(20), PMm(180)
-                if idx == 0:
-                    ph.top, ph.height = (PMm(72), PMm(36)) if ph.placeholder_format.idx == 0 else (PMm(110), PMm(20))
-        L = best(2.5) if idx == 0 and LOGO_USE != 'symbol' else SYM
-        add_pic(lay, png(L, 'reversed'), PMm(20), PMm(16), PMm(min(70, 40 * man['layouts'][L]['aspect']) if L != SYM else 24))
-        if GRAPHIC and idx == 0:
-            add_pic(lay, graphic_png(True), W - PMm(130), H - PMm(120), PMm(110))
-    for lay in list(layouts)[1:2] + list(layouts)[3:]:
-        for ph in lay.placeholders:
-            if ph.placeholder_format.idx == 0:
-                colour_text(ph, DARK, hf)
     s = prs.slides.add_slide(layouts[0])
     s.shapes.title.text = T['slide_title']
     s.placeholders[1].text = TAG or NAME
@@ -990,9 +1108,36 @@ def office():
         para.font.size = PPt(28)
     prs.save(DST / 'office' / 'presentation.pptx')
     vector_pictures('presentation.pptx')
+    made.append('presentation.pptx')
+    if 'sales' in APPS:
+        sales_deck(new_deck(), PRGB)
+        made.append('sales-deck.pptx')
     for f in (DST / 'office').glob('graphic*.png'):
         f.unlink()
-    return made + ['presentation.pptx']
+    return made
+
+
+def sales_deck(prs, rgb):
+    from pptx.enum.dml import MSO_THEME_COLOR as TC
+    words = sales_words()[0]
+    themed = {norm(DARK): TC.DARK_1, WHITE: TC.LIGHT_1, PRIMARY: TC.ACCENT_1, ACCENT: TC.ACCENT_2}
+    themed.setdefault(TINT, TC.LIGHT_2)
+
+    def colour(name):
+        value = PAINT[name]
+        value = {'#fff': WHITE, 'white': WHITE, 'black': '#000000'}.get(value, value)
+        return themed.get(value), value
+
+    def logo_file(mode, variant, w, h):
+        L = layout_for(mode, w, h)
+        return png(L, variant), man['layouts'][L]['aspect']
+
+    slides = sales.deck(words, sales_info(), T, corner_width())
+    for n, data in enumerate(slides, 1):
+        data['elements'] = sales.level(data['elements'], fit_size_of, f'sales-deck slide {n}')
+    sales.write_deck(prs, slides, colour, logo_file, graphic_png, fit_size_of)
+    prs.save(DST / 'office' / 'sales-deck.pptx')
+    vector_pictures('sales-deck.pptx')
 
 
 office_made = office()
@@ -1010,7 +1155,7 @@ lines = [f'{NAME} · editable templates', '=' * 40, '',
          '   print/*.pdf   SEND THESE TO THE PRINTER. Real size, bleed and crop marks, fonts embedded, text still live.',
          '                 After editing an SVG, export a new PDF (PDF/X-4, 3 mm bleed, crop marks) from your program.',
          '   screen/       social and web images: edit the .svg, upload the .png.',
-         '   office/       Word letterhead and invoice, PowerPoint deck: for everyday use by the team.\n'
+         '   office/       Word letterhead and invoice, PowerPoint decks: for everyday use by the team.\n'
          '                 Logos are vector in Microsoft 365 and Office 2019 or later (right-click > Convert to Shape to edit).'
          if office_made else '   office/       (not made: install python-docx and python-pptx and run build_templates.py again)',
          '   swatches/     the palette as an Adobe Swatch Exchange file (.ase) for Illustrator, InDesign, Photoshop, Affinity,',
@@ -1023,8 +1168,10 @@ lines = [f'{NAME} · editable templates', '=' * 40, '',
          '4. The files', '']
 for folder, p, use in PIECES:
     lines.append(f'   {folder}/{p.name}   {use}')
+if 'sales' in APPS and HAS_FONTS:
+    lines.append('   print/brochure.pdf   the whole brochure for the printer: A4, saddle stitched')
 for f in office_made:
-    lines.append(f'   office/{f}')
+    lines.append(f'   office/{f}' + ('   filled-in sales presentation, with notes on each slide' if f == 'sales-deck.pptx' else ''))
 if unshipped:
     lines += ['', 'Fonts not included because of their licence: ' + ', '.join(sorted(set(unshipped)))]
 (DST / 'README.txt').write_text('\n'.join(lines) + '\n')
@@ -1077,7 +1224,7 @@ for folder, p, use in PIECES:
                 problems.append(f'{p.name}.pdf: text not readable as text')
 # what a printer or an art director would send back: things on top of the logo, or in its clear space, or too small
 tight = []
-for folder, p, use in PIECES:
+for folder, p, use in PIECES + [(None, p, None) for p in DECK]:
     placed = PLACED.get(p.name, [])
     for _, L, box in [q for q in placed if q[0] == 'logo']:
         for kind, words, other in [q for q in placed if q[0] != 'logo']:
@@ -1087,7 +1234,7 @@ for folder, p, use in PIECES:
             elif overlap(box, other, clear_ratio(cfg, man, L) * box[3]) > .02 * box[3]:
                 tight.append(f'{p.name}: {what}')
         least = cfg.get('min_size', {}).get(L, {}).get('mm')
-        if least and p.unit == 'mm' and box[2] < least - .05:
+        if least and folder and p.unit == 'mm' and box[2] < least - .05:   # a slide is a screen: no print minimum
             problems.append(f'{p.name}: {L} logo is {box[2]:.0f} mm wide, under its {least:g} mm minimum')
 CHECK = pathlib.Path(cfg['checks']) if cfg.get('checks') else cfg['_dir'] / 'checks'   # variations keep their own
 CHECK.mkdir(parents=True, exist_ok=True)
@@ -1138,6 +1285,7 @@ record_generated(DST, FOLDERS)
 print(f'{len(PIECES)} pieces -> {DST} ({"svg + pdf" if HAS_FONTS else "svg only"}); office: {", ".join(office_made) or "none"}')
 for n in notes:
     print('NOTE:', n)
+problems += list(dict.fromkeys(TOO_LONG))
 print('template problems:', '; '.join(problems) if problems else 'none')
 if tight:
     print('inside the logo clear space:', '; '.join(tight))

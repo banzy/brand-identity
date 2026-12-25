@@ -19,6 +19,10 @@ your unchanged logo; you pick one and the identity is produced from it.
 **It stays editable.** Everything the guide shows comes as a vector file with live text, and the logos in Word and
 PowerPoint are vector too. Only photos, video, favicons and the email signature are bitmaps.
 
+**It helps sell.** A one-pager, a two-sided flyer, an eight-page brochure and a ten-slide sales deck, filled with the
+brand's own words. Where the brand has not said something (a figure, a customer quote, an offer), the piece carries a
+marked placeholder and the build lists it; nothing is invented.
+
 **It moves.** A short logo intro as MP4, GIF and web SVG, built from your own logo and graphic element, with the
 timing and rules written down. The logo is never redrawn or stretched.
 
