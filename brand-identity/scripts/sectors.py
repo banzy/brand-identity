@@ -2,7 +2,7 @@
 
 "sector" in brand.json adds the kit's pages to the default applications (an explicit "applications" list is left
 as it is: name the kit's pages there) and gives the wayfinding sign that sector's words. Both builders read this."""
-DEFAULT = ['architecture', 'stationery', 'envelopes', 'documents', 'email', 'social', 'signage', 'vehicles', 'merch', 'sales', 'ads']
+DEFAULT = ['architecture', 'stationery', 'envelopes', 'documents', 'email', 'social', 'signage', 'vehicles', 'merch', 'sales', 'events', 'ads']
 SECTORS = {'restaurant': ['menu', 'table', 'uniforms'],     # cafés and bars too
            'shop': ['packaging', 'shop'],                    # bakeries and food producers too
            'trades': ['trades'],                             # construction and logistics

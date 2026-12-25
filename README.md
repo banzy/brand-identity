@@ -23,6 +23,9 @@ PowerPoint are vector too. Only photos, video, favicons and the email signature 
 brand's own words. Where the brand has not said something (a figure, a customer quote, an offer), the piece carries a
 marked placeholder and the build lists it; nothing is invented.
 
+**It shows up.** A roll-up banner, photo backdrop, table cover, lanyard, event badge and certificate, editable, with
+print PDFs.
+
 **It handles the family.** Sub-brand lockups (one brand with named parts, or names signed "by" you) as finished
 logo files and editable ones, and partner lockups with their rules. It builds only the sub-brands you name.
 

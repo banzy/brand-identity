@@ -29,6 +29,7 @@ import illustration
 import kits
 import ads
 import architecture
+import events
 import motion
 import sales
 import sectors
@@ -814,6 +815,32 @@ def ad_set():
         draw(p, ads.layout(w, h, words, measure, button, SYM == 'symbol', shape, least))
 
 
+def event_kit():
+    words, missing = sales_words()
+    own = cfg.get('events') or {}
+    offers = [] if T['sales_f_offer'] in missing else words['offer']          # no placeholder offers on a banner
+    base = own.get('rollup_base', events.ROLLUP_BASE)
+    L = best(4)
+    aspect, least = man['layouts'][L]['aspect'], cfg.get('min_size', {}).get(L, {}).get('mm', 0)
+    if LOGO_USE == 'symbol':
+        aspect, least = man['layouts'][SYM]['aspect'], 0
+    strap, mode = events.LANYARD[1] - 8, 'brand'
+    if strap * aspect < least and SYM == 'symbol':                            # too small to read on a strap
+        aspect, mode = man['layouts'][SYM]['aspect'], 'symbol'
+    wall = min(440, 150 * aspect, max(360, 45 * aspect))     # a long name needs more width to be read
+    shape = art(GRAPHIC).vb[2] / art(GRAPHIC).vb[3] if GRAPHIC else 0
+    for name, size, use, parts, bleed in (
+            ('rollup-850x2000', (events.ROLLUP[0], events.ROLLUP[1] + base),
+             f'Roll-up banner · 850 × 2000 mm, plus {base:g} mm that goes into the base',
+             events.rollup(own.get('headline') or words['headline'], offers, WEB, base), 3),
+            ('backdrop', events.BACKDROP, 'Backdrop for photographs · 2250 × 2250 mm', events.backdrop(wall, wall / aspect), 3),
+            ('table-cover', events.TABLE, 'Table cover, front · 1800 × 750 mm', events.table_cover(WEB), 3),
+            ('lanyard', events.LANYARD, 'Lanyard · 900 × 20 mm print strip', events.lanyard(strap * aspect, mode), 2),
+            ('event-badge', events.BADGE, 'Event badge · A6', events.badge(T['person'], T['role'], shape), 3),
+            ('certificate', events.CERTIFICATE, 'Certificate · A4, fill in the Text layer', events.certificate(T, T['person'], shape), 3)):
+        draw(piece('print', name, *size, use, bleed=bleed), parts)
+
+
 def brand_architecture():
     """Lockups for the sub-brands and partners in "architecture": editable ones in templates/brands/, finished logo
     files with outlined lettering in logo/brands/."""
@@ -946,7 +973,7 @@ def brand_architecture():
 
 
 notes_later = []
-BUILDERS = {'architecture': brand_architecture, 'ads': ad_set, 'sales': sales_kit, **{k: (lambda k=k: sector_kit(k)) for k in kits.KITS}, 'menu': menu, 'table': table, 'uniforms': uniforms, 'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
+BUILDERS = {'events': event_kit, 'architecture': brand_architecture, 'ads': ad_set, 'sales': sales_kit, **{k: (lambda k=k: sector_kit(k)) for k in kits.KITS}, 'menu': menu, 'table': table, 'uniforms': uniforms, 'stationery': stationery, 'envelopes': envelopes, 'documents': documents, 'social': social,
             'signage': signage, 'vehicles': vehicles, 'merch': merch, 'packaging': packaging, 'email': email, 'app': app}
 for a in APPS:
     if a in BUILDERS:

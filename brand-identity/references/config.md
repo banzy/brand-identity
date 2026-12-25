@@ -45,7 +45,7 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
   "photos": [],                    // licensed files only; the first two also back reversed-logo examples
   "logo_use": "lockup",            // or "symbol": the symbol alone wherever the name is not required (doors, cards, merch)
   "templates": true,               // false skips build_templates.py (editable SVG/PDF, Word, PowerPoint, swatches)
-  "applications": ["architecture","stationery","envelopes","documents","email","social","signage","vehicles","merch","sales","ads"],   // the default and the full set: keep it whole unless the client drops something
+  "applications": ["architecture","stationery","envelopes","documents","email","social","signage","vehicles","merch","sales","events","ads"],   // the default and the full set: keep it whole unless the client drops something
   "proposed_extensions": [{"key": "loyalty-card", "reason": "one line why it fits this business"}],   // offered, not built; one the client accepts moves to custom_pages. Sector core pages go straight into applications / custom_pages
   "sales": {                        // the sales kit; every field optional, and never filled with invented facts
     "headline": "", "lead": "", "about": "", "cta": "",   // defaults: website, then tagline, voice and strategy texts
@@ -64,6 +64,7 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
     "partners": [{"name": "Harbour Co-op", "logo": "coop.svg", "logo_reversed": "coop-white.svg"}]
                                     // their own SVG files, with their approval; without "logo" the lockup holds a box
   },
+  "events": {"headline": "", "rollup_base": 250},   // optional: the banner's own headline; mm hidden in its base
   "ads": {                          // digital ads; every field optional
     "headline": "",                 // default: tagline, else the name
     "short": "",                    // for the small banners when the headline is long

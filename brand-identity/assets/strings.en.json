@@ -546,5 +546,18 @@
  ],
  "cap_partner_blank": "Place the partner’s logo in the box (templates/brands/partner-lockup.svg).",
  "arch_partner": "Partner logo",
- "arch_by": "by"
+ "arch_by": "by",
+ "t_events": "Events",
+ "l_events": "For a fair, a market or a talk. Check each size against your supplier’s template.",
+ "cap_rollup": "Roll-up banner",
+ "cap_backdrop": "Backdrop",
+ "cap_table": "Table cover",
+ "cap_certificate": "Certificate",
+ "cap_badge": "Event badge",
+ "cap_lanyard": "Lanyard",
+ "events_certificate": "Certificate",
+ "events_awarded": "Awarded to",
+ "events_reason": "For [what they did or took part in]",
+ "events_date": "Date",
+ "events_signature": "Signature"
 }

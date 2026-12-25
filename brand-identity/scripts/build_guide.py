@@ -803,6 +803,18 @@ def a_architecture():
     page('cobrand', body + rules('cobrand_rules', 210, 46, 69))
 
 
+def a_events():
+    """The event kit, drawn by build_templates.py."""
+    prints = OUT / 'templates/print'
+    if not (prints / 'certificate.svg').exists():
+        print('WARNING: the event kit has no guide pages: run build_templates.py first (it needs "templates" left on)')
+        return
+    shown = lambda name, x, y, w, key: drawing(prints / f'{name}.svg', x, y, w, T['cap_' + key])
+    page('events', shown('rollup-850x2000', 18, 46, 50, 'rollup') + shown('backdrop', 76, 46, 90, 'backdrop')
+         + shown('table-cover', 174, 46, 105, 'table') + shown('certificate', 174, 100, 66, 'certificate')
+         + shown('event-badge', 248, 100, 31, 'badge') + shown('lanyard', 76, 164, 203, 'lanyard'), bg=TINT)
+
+
 def a_ads():
     """The ads build_templates.py made, at one scale per page so their sizes compare."""
     folder = OUT / 'templates/ads'
