@@ -9,7 +9,7 @@ Each size is one list of elements, as in sales.py, plus:
 Sizes are in px."""
 
 # display: the sizes ad networks take as uploaded banners (each file at most 150 KB); social: feed, story and link ads
-DISPLAY = [(300, 250), (336, 280), (728, 90), (970, 250), (160, 600), (300, 600), (320, 50), (320, 100)]
+DISPLAY = [(300, 250), (336, 280), (728, 90), (970, 90), (970, 250), (160, 600), (300, 600), (320, 50), (320, 100)]
 SOCIAL = [(1080, 1080), (1080, 1350), (1080, 1920), (1200, 628)]
 MOST_BYTES = 150_000
 STORY_TOP, STORY_FOOT, STORY_SIDE = .14, .35, .06      # covered by the app's own buttons and captions
@@ -97,7 +97,7 @@ def strip(w, h, c, measure, fill, ink, symbol, least):
     px = max(11, round(h * (.2 if h < 60 else .16)))
     bw, bh = min(button_width(c['cta'], px, measure), round(w * .4)), max(24, round(px * 2.3))
     if w >= 600:                                                          # one row: logo, headline, button
-        lw = max(round(w * .22), least)
+        lw = max(round(w * .27), least)
         x = m + lw + 2 * m
         return [('logo', m, m, lw, h - 2 * m, 'reversed', 'brand', 'left'),
                 ('text', x, m, w - x - bw - 3 * m, h - 2 * m, c['headline'], round(h * .28), 'heading', 'on-dark', 'left middle'),

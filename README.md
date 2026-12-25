@@ -23,7 +23,7 @@ PowerPoint are vector too. Only photos, video, favicons and the email signature 
 brand's own words. Where the brand has not said something (a figure, a customer quote, an offer), the piece carries a
 marked placeholder and the build lists it; nothing is invented.
 
-**It advertises.** Eight standard banner sizes and four social ad sizes, each an editable SVG with an upload-ready
+**It advertises.** Nine standard banner sizes and four social ad sizes, each an editable SVG with an upload-ready
 PNG, carrying the tagline (or your own ad headline) and a button. The banners stay under the 150 KB networks allow.
 
 **It moves.** A short logo intro as MP4, GIF and web SVG, built from your own logo and graphic element, with the
