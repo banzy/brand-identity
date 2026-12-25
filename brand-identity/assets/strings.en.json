@@ -517,5 +517,9 @@
   "A real customer's words, with permission. Delete the slide if you have none.",
   "Ask for one clear next step, with a date if you can.",
   "Leave this on screen while you talk."
- ]
+ ],
+ "t_ads": "Display ads",
+ "l_ads": "The standard banner sizes. Upload the PNG; edit the SVG.",
+ "t_adsocial": "Social ads",
+ "l_adsocial": "Feed, story and link ads. The story keeps its words clear of the app's own buttons."
 }

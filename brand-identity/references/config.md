@@ -45,7 +45,7 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
   "photos": [],                    // licensed files only; the first two also back reversed-logo examples
   "logo_use": "lockup",            // or "symbol": the symbol alone wherever the name is not required (doors, cards, merch)
   "templates": true,               // false skips build_templates.py (editable SVG/PDF, Word, PowerPoint, swatches)
-  "applications": ["stationery","envelopes","documents","email","social","signage","vehicles","merch","sales"],   // the default and the full set: keep it whole unless the client drops something
+  "applications": ["stationery","envelopes","documents","email","social","signage","vehicles","merch","sales","ads"],   // the default and the full set: keep it whole unless the client drops something
   "proposed_extensions": [{"key": "loyalty-card", "reason": "one line why it fits this business"}],   // offered, not built; one the client accepts moves to custom_pages. Sector core pages go straight into applications / custom_pages
   "sales": {                        // the sales kit; every field optional, and never filled with invented facts
     "headline": "", "lead": "", "about": "", "cta": "",   // defaults: website, then tagline, voice and strategy texts
@@ -55,6 +55,12 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
     "reasons": [""],                                      // up to 4; default strategy.values
     "proof": [{"figure": "", "text": ""}],                // up to 3, only figures the client can prove
     "quotes": [{"text": "", "who": ""}]                   // a real customer's, with permission; the first is used
+  },
+  "ads": {                          // digital ads; every field optional
+    "headline": "",                 // default: tagline, else the name
+    "short": "",                    // for the small banners when the headline is long
+    "line": "",                     // one more sentence on the large sizes; default voice.elevator
+    "cta": ""                       // the button; default website.cta.label
   },
   "vehicles": ["car", "truck"],     // optional: bodies shown after the vans (car, truck); the vans and the livery page are always drawn
   "contact": {"phone": "", "email": "", "address": "", "legal": ""},   // optional: the client's real details replace the placeholders in mockups; never invent them
