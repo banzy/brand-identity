@@ -1,7 +1,7 @@
 # Which applications, and standard sizes
 
 Built-in values for `applications`: stationery, envelopes, documents, email, social, app, signage,
-vehicles, merch, packaging.
+vehicles, merch, packaging, sales.
 
 **Three tiers.** The skill reasons from what the business does; it does not run a lookup.
 
@@ -27,6 +27,11 @@ sign, eat from, drive, or see from the street.
 | Clinic, practice, professional services | uniforms or name badge, appointment card, report or letter template, waiting-room signage | prescription or form pad, patient leaflet, room door signs |
 | Association, culture, events | poster, programme, tickets, lanyard and badge | roll-up, merch tote, membership card |
 | Software, SaaS | slide template, help-centre or docs header, social cards, stickers | conference stand, swag (hoodie, notebook), changelog and release template |
+
+**Sales kit** (`sales`, in every identity): one-pager (A4), flyer (A5, two sides), brochure (8 × A4, saddle
+stitched, `print/brochure.pdf`) and `office/sales-deck.pptx` (10 slides of native, editable text and shapes, with a
+note on each). Three guide pages show them. The words come from `"sales"` in brand.json, else from the website,
+voice and strategy texts; see `config.md`. The layouts are in `scripts/sales.py`.
 
 **Social post kit** (part of `social`): seven editable 4:5 posts (announcement, quote, event, photo, three carousel
 slides) and a guide page that shows them. Replace the placeholder words only with the client's real ones; never

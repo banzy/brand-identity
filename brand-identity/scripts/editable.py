@@ -367,13 +367,14 @@ class Piece:
 
     # ---- PDF --------------------------------------------------------------------------------------
     def pdf(self):
+        return book([self], self.title or self.name)
+
+    def _pdf_page(self, w, fonts, gstates, pages):
+        """This piece as one page object of the writer; returns its number."""
         k = PT if self.unit == 'mm' else 0.75          # px pieces: 1 px = 0.75 pt (96 dpi)
         b = self.bleed
         off = b + (8 if b else 0)                       # room for crop marks outside the bleed
         W, H = (self.w + 2 * off) * k, (self.h + 2 * off) * k
-        w = PDFWriter()
-        fonts, gstates = {}, {}
-
         def gs(alpha_f, alpha_s):
             key = (round(alpha_f, 3), round(alpha_s, 3))
             if key == (1, 1):
@@ -427,24 +428,29 @@ class Piece:
             ops.append('Q')
         content = '\n'.join(ops).encode('latin-1')
 
-        font_res = {}
-        for key, fid in list(fonts.items()):
-            if key.endswith('#obj') or not isinstance(fid, str):
-                continue
-            font_res[fid] = w.font(fonts[key + '#obj'])
-        gs_res = {name: w.add(f'<< /Type /ExtGState /ca {a} /CA {s} >>') for (a, s), name in gstates.items()}
-        res = '<< /Font << ' + ' '.join(f'/{n} {r} 0 R' for n, r in font_res.items()) + ' >> /ExtGState << ' + \
-              ' '.join(f'/{n} {r} 0 R' for n, r in gs_res.items()) + ' >> >>'
         cid = w.stream(content)
         trim = f'[{off * k:.3f} {off * k:.3f} {(off + self.w) * k:.3f} {(off + self.h) * k:.3f}]'
         bleed = f'[{(off - b) * k:.3f} {(off - b) * k:.3f} {(off + self.w + b) * k:.3f} {(off + self.h + b) * k:.3f}]'
-        page = w.reserve()
-        pages = w.add(f'<< /Type /Pages /Kids [{page} 0 R] /Count 1 >>')
-        w.set(page, f'<< /Type /Page /Parent {pages} 0 R /MediaBox [0 0 {W:.3f} {H:.3f}] /TrimBox {trim} /BleedBox {bleed} '
-                    f'/Resources {res} /Contents {cid} 0 R >>')
-        catalog = w.add(f'<< /Type /Catalog /Pages {pages} 0 R >>')
-        info = w.add(f'<< /Title {_pdfstr(self.title or self.name)} /Creator (brand-identity skill) >>')
-        return w.finish(catalog, info)
+        return (f'<< /Type /Page /Parent {pages} 0 R /MediaBox [0 0 {W:.3f} {H:.3f}] /TrimBox {trim} /BleedBox {bleed} '
+                f'/Contents {cid} 0 R /Resources ')
+
+
+def book(pieces, title):
+    """A PDF with one page per piece; fonts are embedded once."""
+    w = PDFWriter()
+    fonts, gstates = {}, {}
+    pages = w.reserve()
+    heads = [p._pdf_page(w, fonts, gstates, pages) for p in pieces]
+    # one resource dictionary serves every page
+    used = {fid: w.font(fonts[key + '#obj']) for key, fid in list(fonts.items()) if not key.endswith('#obj')}
+    alphas = {name: w.add(f'<< /Type /ExtGState /ca {a} /CA {s} >>') for (a, s), name in gstates.items()}
+    res = ('<< /Font << ' + ' '.join(f'/{n} {r} 0 R' for n, r in used.items()) + ' >> /ExtGState << '
+           + ' '.join(f'/{n} {r} 0 R' for n, r in alphas.items()) + ' >> >>')
+    kids = [w.add(f'{head}{res} >>') for head in heads]
+    w.set(pages, f'<< /Type /Pages /Kids [{" ".join(f"{n} 0 R" for n in kids)}] /Count {len(kids)} >>')
+    catalog = w.add(f'<< /Type /Catalog /Pages {pages} 0 R >>')
+    info = w.add(f'<< /Title {_pdfstr(title)} /Creator (brand-identity skill) >>')
+    return w.finish(catalog, info)
 
 
 def _fmt(v):

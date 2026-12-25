@@ -67,7 +67,7 @@ differ from the logo file's, report it; do not silently pick one.
 
 ### 2. Interview, briefly
 Ask only what you cannot find, in one round: what the business does and for whom; three words for its
-character; colours or fonts that must stay; **language of the guide**; **which applications**: do not ask for a list. The universal set is the default (stationery, envelopes, documents, email, social, signage, vehicles, merchandise, plus the app icon and the website); never trim it by sector. From what the business does, work out its **sector core** (pages it obviously needs, such as a menu and uniforms for a restaurant) and a few **proposed extensions**, using `references/applications.md`; photos they own; web address and tagline; and, for the website, the services, opening hours and contact details (read them from their current site first).
+character; colours or fonts that must stay; **language of the guide**; **which applications**: do not ask for a list. The universal set is the default (stationery, envelopes, documents, email, social, signage, vehicles, merchandise, sales kit, plus the app icon and the website); never trim it by sector. From what the business does, work out its **sector core** (pages it obviously needs, such as a menu and uniforms for a restaurant) and a few **proposed extensions**, using `references/applications.md`; photos they own; web address and tagline; and, for the website, the services, opening hours and contact details (read them from their current site first).
 Mockups are flat vector by default; photo-style mockups only if asked.
 
 **Show the application plan before any building, in one message** (the user answers once): the universal set; the
@@ -121,6 +121,12 @@ Art direction). Set `art_direction` in `brand.json`; `classic` is the default.
     python3 <skill>/scripts/build_templates.py brand.json  # editable files the client and printers work from
     python3 <skill>/scripts/build_guide.py brand.json
     python3 <skill>/scripts/render_check.py brand.json
+
+**The sales kit needs the client's words.** `sales` builds a one-pager, a flyer, an eight-page brochure and a
+filled-in deck (`sales-deck.pptx`). Ask what they sell, the problem it solves, how a job goes, what they can prove
+and any customer quote they have permission to use, and put the answers under `"sales"` in brand.json
+(`references/config.md`). Never fill a gap yourself: what is missing stays a marked placeholder, the build lists it,
+and you tell the client. Open the deck and the brochure and read every page before sending them.
 
 **Everything is vector and editable.** Every item the guide shows needs a file in `templates/` with live text and
 vector shapes: if you add a `custom_pages` item, make its editable SVG too. Word and PowerPoint carry the logo as SVG

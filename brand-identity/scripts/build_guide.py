@@ -8,6 +8,7 @@ import icons
 import illustration
 import kits
 import motion
+import sales
 import sectors
 import social as SOC
 from common import load_config, rel, norm, rgb, cmyk, contrast, text_on, brand_text_on, card_logo_width, die, Logo, fitted, keep_clear, clear_ratio
@@ -704,6 +705,36 @@ def a_website():
     page('website_full', body, bg=TINT)
 
 
+def drawing(path, x, y, w, caption=''):
+    """A built SVG shown in the guide: the editable file itself, so the two cannot differ. Set inline, where the
+    page's fonts reach it, with its ids made unique."""
+    svg = re.sub(r'^<\?xml[^>]*>\s*|<title>.*?</title>\s*|<desc>.*?</desc>\s*', '', path.read_text(), flags=re.S)
+    own = path.stem + '-'
+    svg = re.sub(r'(\sid="|url\(#)', lambda m: m.group(1) + own, svg)
+    vw, vh = map(float, re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svg).groups())
+    svg = re.sub(r'(<svg [^>]*?) width="[^"]*" height="[^"]*"', r'\1 style="display:block;width:100%;height:100%"', svg, count=1)
+    h = w * vh / vw
+    return box(x, y, w, h, svg, f'outline:.25mm solid {LINE};overflow:hidden') + (cap(x, y + h + 2, caption, w) if caption else '')
+
+
+def a_sales():
+    """The sales kit, drawn by build_templates.py."""
+    prints, slides = OUT / 'templates/print', sorted((ASSETS / 'deck').glob('*.svg'), key=lambda f: int(f.stem.split('-')[-1]))
+    if not (prints / 'one-pager.svg').exists() or not slides:
+        print('WARNING: the sales kit has no guide pages: run build_templates.py first (it needs "templates" left on)')
+        return
+    page('sales', drawing(prints / 'one-pager.svg', 18, 46, 96, T['cap_onepager'])
+         + drawing(prints / 'flyer-front.svg', 126, 46, 72, T['cap_flyer_front'])
+         + drawing(prints / 'flyer-back.svg', 207, 46, 72, T['cap_flyer_back']), bg=TINT)
+    w, body = 49, ''                                  # the brochure as it opens: cover, three spreads, back
+    spots = [(18, 46), (75, 46), (124, 46), (181, 46), (230, 46), (18, 122), (67, 122), (124, 122)]
+    for n, (x, y) in enumerate(spots, 1):
+        body += drawing(prints / f'brochure-{n}.svg', x, y, w)
+    page('brochure', body, bg=TINT)
+    body = ''.join(drawing(f, 18 + (i % 4) * 66.5, 46 + (i // 4) * 42, 61.5) for i, f in enumerate(slides))
+    page('deck', body, bg=TINT)
+
+
 def a_social():
     post = styles.composition(cfg, 'social')
     if post:
@@ -1251,6 +1282,10 @@ templates/swatches/ .ase palette"""
         pts = pts + [T['proposal_open']]
     if HAS_SITE:
         pts = pts + [T['website_open']]
+    if 'sales' in APPS:
+        missing = sales.content(cfg, T)[1]
+        if missing:
+            pts = pts + [T['sales_open'].format(list=', '.join(missing))]
     pts = pts + [T['cmyk_note']]
     gov = ' · '.join(x for x in (f'{T["version"]} {cfg.get("version", "0.1")}', f'{T["updated"]} {cfg["updated"]}' if cfg.get('updated') else '', f'{T["owner"]} {cfg["owner"]}' if cfg.get('owner') else '') if x)
     body += txt(165, 86, 114, gov, 9, GREY)
