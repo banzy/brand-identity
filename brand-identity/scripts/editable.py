@@ -14,6 +14,8 @@ import xml.etree.ElementTree as ET
 from fontTools.ttLib import TTFont
 from fontTools.svgLib.path import parse_path
 from fontTools.pens.recordingPen import RecordingPen
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.transformPen import TransformPen
 
 PT = 72 / 25.4                      # points per mm
 SVGNS = 'http://www.w3.org/2000/svg'
@@ -242,6 +244,56 @@ class Font:
 
     def width(self, text, size, tracking=0):
         return self.adv(text) * size + max(0, len(text) - 1) * tracking * size / 1000
+
+    # ---- words as paths, for logo files: those must not depend on the font -----------------------------
+    def _names(self, text):
+        return [self.cmap.get(ord(c), '.notdef') for c in text]
+
+    def kern(self, left, right):
+        """Kerning between two glyphs, in font units: the pair lookups of the font's "kern" feature."""
+        if not hasattr(self, '_kerning'):
+            self._kerning = []
+            table = self.tt['GPOS'].table if 'GPOS' in self.tt else None
+            if table and table.FeatureList and table.LookupList:
+                wanted = sorted({i for r in table.FeatureList.FeatureRecord if r.FeatureTag == 'kern' for i in r.Feature.LookupListIndex})
+                for i in wanted:
+                    subs = [getattr(s, 'ExtSubTable', s) for s in table.LookupList.Lookup[i].SubTable]
+                    self._kerning.append([s for s in subs if type(s).__name__ == 'PairPos'])
+        total = 0
+        for lookup in self._kerning:
+            for sub in lookup:                      # the first subtable that knows the pair decides
+                glyphs = sub.Coverage.glyphs
+                if left not in glyphs:
+                    continue
+                if sub.Format == 1:
+                    record = next((r for r in sub.PairSet[glyphs.index(left)].PairValueRecord if r.SecondGlyph == right), None)
+                    if record is None:
+                        continue
+                    value = record.Value1
+                else:
+                    value = sub.Class1Record[sub.ClassDef1.classDefs.get(left, 0)].Class2Record[sub.ClassDef2.classDefs.get(right, 0)].Value1
+                total += getattr(value, 'XAdvance', 0) or 0
+                break
+        return total
+
+    def set_width(self, text, size):
+        """The width of the words as outline() sets them."""
+        names = self._names(text)
+        return (sum(self.hmtx[n][0] for n in names) + sum(self.kern(a, b) for a, b in zip(names, names[1:]))) * size / self.upem
+
+    def outline(self, text, size, x, baseline):
+        """Path data for the words, kerned, from x on the baseline."""
+        if not hasattr(self, '_glyphs'):
+            tt = self.tt
+            if 'fvar' in tt:
+                from fontTools.varLib.instancer import instantiateVariableFont
+                tt = instantiateVariableFont(TTFont(self.path), {'wght': int(self.weight)})
+            self._glyphs = tt.getGlyphSet()
+        pen, k, names = SVGPathPen(self._glyphs, lambda v: _fmt(v)), size / self.upem, self._names(text)
+        for i, name in enumerate(names):
+            self._glyphs[name].draw(TransformPen(pen, (k, 0, 0, -k, x, baseline)))
+            x += (self.hmtx[name][0] + (self.kern(name, names[i + 1]) if i + 1 < len(names) else 0)) * k
+        return pen.getCommands()
 
 
 # ---- the piece -------------------------------------------------------------------------------------

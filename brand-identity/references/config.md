@@ -45,7 +45,7 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
   "photos": [],                    // licensed files only; the first two also back reversed-logo examples
   "logo_use": "lockup",            // or "symbol": the symbol alone wherever the name is not required (doors, cards, merch)
   "templates": true,               // false skips build_templates.py (editable SVG/PDF, Word, PowerPoint, swatches)
-  "applications": ["stationery","envelopes","documents","email","social","signage","vehicles","merch","sales","ads"],   // the default and the full set: keep it whole unless the client drops something
+  "applications": ["architecture","stationery","envelopes","documents","email","social","signage","vehicles","merch","sales","ads"],   // the default and the full set: keep it whole unless the client drops something
   "proposed_extensions": [{"key": "loyalty-card", "reason": "one line why it fits this business"}],   // offered, not built; one the client accepts moves to custom_pages. Sector core pages go straight into applications / custom_pages
   "sales": {                        // the sales kit; every field optional, and never filled with invented facts
     "headline": "", "lead": "", "about": "", "cta": "",   // defaults: website, then tagline, voice and strategy texts
@@ -55,6 +55,14 @@ Paths are relative to the file. Element numbers come from `inspect_logo.py`.
     "reasons": [""],                                      // up to 4; default strategy.values
     "proof": [{"figure": "", "text": ""}],                // up to 3, only figures the client can prove
     "quotes": [{"text": "", "who": ""}]                   // a real customer's, with permission; the first is used
+  },
+  "architecture": {                 // sub-brands and partners: only ones the client names, never invented
+    "model": "monolithic",          // master logo | name; or "endorsed": own name large, "by" the master under it
+    "brands": [{"name": "Acme Roofing", "short": "Roofing", "logo": "roofing.svg"}],
+                                    // or just "Acme Roofing"; short is what sits beside the master logo (default: the name
+                                    // without the master's); a sub-brand with its own logo (SVG) is always endorsed
+    "partners": [{"name": "Harbour Co-op", "logo": "coop.svg", "logo_reversed": "coop-white.svg"}]
+                                    // their own SVG files, with their approval; without "logo" the lockup holds a box
   },
   "ads": {                          // digital ads; every field optional
     "headline": "",                 // default: tagline, else the name

@@ -521,5 +521,30 @@
  "t_ads": "Display ads",
  "l_ads": "The standard banner sizes. Upload the PNG; edit the SVG.",
  "t_adsocial": "Social ads",
- "l_adsocial": "Feed, story and link ads. The story keeps its words clear of the app's own buttons."
+ "l_adsocial": "Feed, story and link ads. The story keeps its words clear of the app's own buttons.",
+ "t_architecture": "Brand architecture",
+ "l_architecture": "",
+ "arch_model_monolithic": "One brand with named parts. Each part carries the master logo, a divider and its own name.",
+ "arch_model_endorsed": "Parts with names of their own, each signed by the master brand.",
+ "arch_rules": [
+  "The master logo never changes: no new colours, no redrawing.",
+  "A new part gets a name before it gets a logo or a colour of its own.",
+  "Use the finished files in logo/brands/. Never set a lockup by hand.",
+  "Below a lockup’s smallest width, use the master logo alone."
+ ],
+ "t_lockups": "Sub-brand lockups",
+ "l_lockups": "Finished files with outlined lettering are in logo/brands/. The space around each lockup is its clear space.",
+ "cap_min": "smallest {mm} mm / {px} px",
+ "t_cobrand": "Partner lockups",
+ "l_cobrand": "For when two brands sign together.",
+ "cobrand_rules": [
+  "The lead brand, the host or the one paying, goes first.",
+  "Both logos should look the same size. Check by eye and adjust the partner’s, never ours.",
+  "Keep our clear space on both sides of the divider.",
+  "Use the partner’s own files, in their colours, with their approval.",
+  "Never merge, recolour or redraw either logo."
+ ],
+ "cap_partner_blank": "Place the partner’s logo in the box (templates/brands/partner-lockup.svg).",
+ "arch_partner": "Partner logo",
+ "arch_by": "by"
 }

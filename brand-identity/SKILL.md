@@ -67,7 +67,7 @@ differ from the logo file's, report it; do not silently pick one.
 
 ### 2. Interview, briefly
 Ask only what you cannot find, in one round: what the business does and for whom; three words for its
-character; colours or fonts that must stay; **language of the guide**; **which applications**: do not ask for a list. The universal set is the default (stationery, envelopes, documents, email, social, signage, vehicles, merchandise, sales kit, digital ads, plus the app icon and the website); never trim it by sector. From what the business does, work out its **sector core** (pages it obviously needs, such as a menu and uniforms for a restaurant) and a few **proposed extensions**, using `references/applications.md`; photos they own; web address and tagline; and, for the website, the services, opening hours and contact details (read them from their current site first).
+character; colours or fonts that must stay; **language of the guide**; **which applications**: do not ask for a list. The universal set is the default (stationery, envelopes, documents, email, social, signage, vehicles, merchandise, sales kit, digital ads, brand architecture, plus the app icon and the website); never trim it by sector. From what the business does, work out its **sector core** (pages it obviously needs, such as a menu and uniforms for a restaurant) and a few **proposed extensions**, using `references/applications.md`; photos they own; web address and tagline; and, for the website, the services, opening hours and contact details (read them from their current site first).
 Mockups are flat vector by default; photo-style mockups only if asked.
 
 **Show the application plan before any building, in one message** (the user answers once): the universal set; the
@@ -127,6 +127,12 @@ filled-in deck (`sales-deck.pptx`). Ask what they sell, the problem it solves, h
 and any customer quote they have permission to use, and put the answers under `"sales"` in brand.json
 (`references/config.md`). Never fill a gap yourself: what is missing stays a marked placeholder, the build lists it,
 and you tell the client. Open the deck and the brochure and read every page before sending them.
+
+**Brand architecture: ask, never guess.** Ask whether there are sub-brands, divisions or product lines that need
+their own signature, and partners that sign alongside. List only what the client names, under `"architecture"` in
+brand.json (`references/config.md`), with the model: `monolithic` (master logo | name) or `endorsed` (own name,
+"by" the master). `architecture` then builds the lockups; with nothing listed it gives a partner lockup to fill in.
+Open every finished file in `logo/brands/`. Inventing a sub-brand, or a partner's logo, is never acceptable.
 
 **Ads say one thing.** `ads` builds banner and social ad sizes from a headline, a button label and the logo.
 Without `"ads"` in brand.json the headline is the tagline; over about 40 characters, ask for a `"short"` one for the
